@@ -28,6 +28,16 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Restore debug keystore (original Jarvis signing key)
+        env:
+          JARVIS_DEBUG_KEYSTORE_BASE64: ${{ secrets.JARVIS_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$JARVIS_DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$JARVIS_DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+          else
+            echo "JARVIS_DEBUG_KEYSTORE_BASE64 secret missing; build will keep default debug signing fallback handling in Gradle check." >&2
+          fi
+
       - name: Build APK
         run: gradle assembleDebug
 

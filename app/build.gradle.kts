@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.jarvisai.xkmqzp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -59,8 +59,10 @@ android {
           .replace("\"", "")
           .trim()
       buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", "\"$ciDebugToken\"")
-      // NOTE: no custom debug signingConfig here — GitHub Actions (main.yml) does not
-      // generate debug.keystore, so AGP's default debug signing is used on CI.
+      // Original Jarvis debug signing key (restored in CI from the
+      // JARVIS_DEBUG_KEYSTORE_BASE64 secret). Same signer as the installed app,
+      // so updates install over it without losing data/settings.
+      signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
   compileOptions {
