@@ -48,14 +48,14 @@ class MainActivity : ComponentActivity() {
         val wake = intent?.getBooleanExtra(WakeWordService.EXTRA_WAKE, false) == true ||
             command.isNotEmpty()
         if (command.isNotEmpty()) {
-            intent.removeExtra(WakeWordService.EXTRA_COMMAND)
+            intent?.removeExtra(WakeWordService.EXTRA_COMMAND)
             WakeWordService.appInForeground = true
             // Continuous background command: deliver straight to the chat/AI path,
             // exactly like a mic-button utterance. No second recogniser is started here
             // (ViewModel's continuous session resumes via onAppForeground/settings sync).
             viewModelRef?.onContinuousCommand(command)
         } else if (wake) {
-            intent.removeExtra(WakeWordService.EXTRA_WAKE)
+            intent?.removeExtra(WakeWordService.EXTRA_WAKE)
             WakeWordService.appInForeground = true
             viewModelRef?.onAppForeground()
             viewModelRef?.startWakeListening()

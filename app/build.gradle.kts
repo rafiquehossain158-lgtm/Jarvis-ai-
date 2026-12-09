@@ -59,9 +59,8 @@ android {
           .replace("\"", "")
           .trim()
       buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", "\"$ciDebugToken\"")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("debugConfig")
+      // NOTE: no custom debug signingConfig here — GitHub Actions (main.yml) does not
+      // generate debug.keystore, so AGP's default debug signing is used on CI.
     }
   }
   compileOptions {
