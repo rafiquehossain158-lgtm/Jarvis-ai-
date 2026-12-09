@@ -14,6 +14,26 @@ import com.example.ai.CommandParser
 import com.example.ai.FirebaseJarvisAiRepository
 import com.example.ai.JarvisAction
 import com.example.ai.JarvisAiRepository
+import com.example.ai.JarvisAutomation
+import com.example.ai.JarvisMemory
+import com.example.agent.AgentDeviceBridge
+import com.example.agent.AgentRunner
+import com.example.agent.AgentStatus
+import com.example.agent.AgentText
+import com.example.agent.ConfirmRequest
+import com.example.agent.GeminiAgentBrain
+import com.example.agent.Toolbox
+import com.example.agent.VoiceCommandRouter
+import com.example.agent.VoiceIntent
+import com.example.browser.BrowserController
+import com.example.security.DeviceSecurityAuditor
+import com.example.security.SecurityReport
+import com.example.security.SecurityReportFormatter
+import com.example.security.Severity
+import com.example.security.UrlRiskAnalyzer
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.example.data.JarvisRepository
 import com.example.data.db.AlarmEntity
 import com.example.data.db.ChatMessageEntity
@@ -31,6 +51,7 @@ import com.example.device.InstalledAppInfo
 import com.example.device.LaunchResult
 import com.example.device.ReminderScheduler
 import com.example.device.VoiceEngine
+import com.example.device.WakeWordService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,6 +67,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "JarvisViewModel"
 
@@ -120,6 +142,77 @@ class JarvisViewModel(
     val events: SharedFlow<String> = _events.asSharedFlow()
 
     private var activeGenerationJob: Job? = null
+    private val jarvisMemory = JarvisMemory(appContext)
+    private var lastPromptText = ""
+    private var lastPromptAtMs = 0L
+
+    // ---------------------------------------------------------------------------------------
+    // AI Agent, in-app browser and Security Assistant
+    // ---------------------------------------------------------------------------------------
+    val browserController = BrowserController(appContext)
+    val browserState = browserController.state
+    private val securityAuditor = DeviceSecurityAuditor(appContext)
+
+    private val _securityReport = MutableStateFlow<SecurityReport?>(null)
+    val securityReport: StateFlow<SecurityReport?> = _securityReport.asStateFlow()
+    private val _securityScanning = MutableStateFlow(false)
+    val securityScanning: StateFlow<Boolean> = _securityScanning.asStateFlow()
+
+    private val agentBridge = object : AgentDeviceBridge {
+        override suspend fun openApp(name: String): String =
+            when (val r = appLauncher.launchAppByQuery(name)) {
+                is LaunchResult.Launched -> "Opened ${r.targetName}."
+                is LaunchResult.NotFound -> "No installed app matches \"$name\"."
+                is LaunchResult.Failed -> r.reason
+            }
+
+        override suspend fun saveNote(title: String, content: String): String {
+            val finalTitle = title.ifBlank { content.take(32) }
+            if (finalTitle.isBlank()) return "Nothing to save."
+            repository.addNote(finalTitle, content.ifBlank { finalTitle })
+            return "Note saved: \"$finalTitle\"."
+        }
+
+        override suspend fun scheduleReminder(title: String, minutes: Int): String {
+            val clean = title.ifBlank { "Jarvis Reminder" }
+            val triggerAt = System.currentTimeMillis() + minutes.coerceAtLeast(1) * 60_000L
+            val id = repository.addReminder(clean, triggerAt)
+            reminderScheduler.scheduleReminder(id, clean, triggerAt)
+            return "Reminder set for $minutes minutes from now: \"$clean\"."
+        }
+
+        override fun deviceSummary(): String =
+            if (settings.value.shareTelemetryWithAi) {
+                telemetryManager.captureCurrentTelemetry().toPromptSummary()
+            } else {
+                "Device details are not shared with the AI (privacy setting is off)."
+            }
+    }
+
+    private val agentRunner = AgentRunner(
+        scope = viewModelScope,
+        brain = GeminiAgentBrain(appContext),
+        toolbox = Toolbox(
+            browser = browserController,
+            auditor = securityAuditor,
+            bridge = agentBridge,
+            language = { settings.value.language },
+            shareDeviceDetails = { settings.value.shareTelemetryWithAi },
+            onSecurityReport = { _securityReport.value = it }
+        ),
+        browser = browserController,
+        nowText = { SimpleDateFormat("EEEE, d MMMM yyyy, hh:mm a", Locale.ENGLISH).format(Date()) }
+    )
+    val agentLog = agentRunner.log
+    val agentStatus = agentRunner.status
+    val pendingConfirm = agentRunner.pendingConfirm
+
+    private var agentStartedByVoice = false
+    private var voiceOriginPending = false
+    private var confirmJob: Job? = null
+    // True while the foreground continuous session owns the recogniser. Guards against
+    // duplicate sessions from mic-button / wake / agent-confirm one-shots.
+    @Volatile private var continuousActive = false
 
     init {
         refreshPermissions()
@@ -127,6 +220,87 @@ class JarvisViewModel(
         viewModelScope.launch {
             settings.collect { s ->
                 voiceEngine.updateSettings(s.language, s.speechRate, s.voicePitch)
+                voiceEngine.updateElevenLabs(s.elevenLabsApiKey, s.elevenLabsVoiceId)
+                syncContinuousListening(s)
+            }
+        }
+        viewModelScope.launch {
+            agentRunner.pendingConfirm.collect { req ->
+                if (req != null) onConfirmationRequested(req)
+            }
+        }
+    }
+
+    /**
+     * Single source of truth for Continuous Listening.
+     * ON  -> foreground VoiceEngine continuous session + background WakeWordService.
+     * OFF -> both stopped; next speech needs the mic button / wake word again.
+     * Safe to call on every settings emission: it is a no-op when already in the
+     * desired state, so no duplicate session is ever created.
+     * On a language change the session is restarted in the new language (VoiceEngine
+     * replaces its recogniser), instead of silently keeping the old language.
+     */
+    @Volatile private var continuousLanguageStarted: AppLanguage? = null
+
+    private fun syncContinuousListening(s: JarvisSettings) {
+        refreshPermissions()
+        val micGranted = _permissionStatus.value.microphoneGranted
+        if (s.continuousListening && micGranted) {
+            if (!continuousActive || continuousLanguageStarted != s.language) {
+                continuousActive = true
+                continuousLanguageStarted = s.language
+                voiceEngine.startContinuousListening(s.language) { transcript ->
+                    sendVoiceMessage(transcript)
+                }
+            }
+            // Keep the background service running so commands work with the app closed too —
+            // but never while the app UI is visible (foreground session owns the mic then,
+            // which also avoids two recognisers fighting).
+            if (WakeWordService.appInForeground) {
+                WakeWordService.stop(appContext)
+            } else {
+                runCatching { WakeWordService.start(appContext) }
+            }
+        } else {
+            if (continuousActive) {
+                continuousActive = false
+                continuousLanguageStarted = null
+                voiceEngine.stopContinuousListening()
+            }
+            WakeWordService.stop(appContext)
+        }
+    }
+
+    /** Called by MainActivity when the app comes to the foreground again. */
+    fun onAppForeground() {
+        WakeWordService.appInForeground = true
+        val s = settings.value
+        // Foreground owns the mic: wake service backs off, continuous session (if any) resumes.
+        WakeWordService.stop(appContext)
+        if (s.continuousListening) {
+            refreshPermissions()
+            if (_permissionStatus.value.microphoneGranted &&
+                (!continuousActive || continuousLanguageStarted != s.language)
+            ) {
+                continuousActive = true
+                continuousLanguageStarted = s.language
+                voiceEngine.startContinuousListening(s.language) { transcript ->
+                    sendVoiceMessage(transcript)
+                }
+            }
+        }
+        // Wake-word mode in foreground: nothing to start here; mic button / wake intent handles it.
+    }
+
+    /** Called by MainActivity when the app goes to the background. */
+    fun onAppBackground() {
+        WakeWordService.appInForeground = false
+        val s = settings.value
+        if (s.continuousListening) {
+            refreshPermissions()
+            if (_permissionStatus.value.microphoneGranted) {
+                // Hand the mic to the foreground service for background listening.
+                runCatching { WakeWordService.start(appContext) }
             }
         }
     }
@@ -162,13 +336,25 @@ class JarvisViewModel(
     }
 
     fun sendMessage(rawPrompt: String) {
+        val fromVoice = voiceOriginPending
+        voiceOriginPending = false
         val prompt = rawPrompt.trim()
         if (prompt.isEmpty()) return
 
+        // Ignore an accidental double send of the very same text.
+        val nowMs = System.currentTimeMillis()
+        if (prompt == lastPromptText && nowMs - lastPromptAtMs < 2500L) return
+        lastPromptText = prompt
+        lastPromptAtMs = nowMs
+
+        voiceEngine.stopSpeaking()
         activeGenerationJob?.cancel()
         activeGenerationJob = viewModelScope.launch {
             val currentSettings = settings.first()
             val lang = currentSettings.language
+
+            // Chat history as it was BEFORE this question (so the AI never re-answers old ones).
+            val priorMessages = chatMessages.value
 
             appendChatMessage(
                 ChatMessageEntity(
@@ -179,10 +365,36 @@ class JarvisViewModel(
                 persist = currentSettings.saveChatHistory
             )
 
+            // Agent / browser / security commands and spoken yes-no confirmations.
+            if (handleFeatureCommand(prompt, currentSettings, lang, fromVoice)) {
+                _aiUiState.value = AiUiState.Idle
+                return@launch
+            }
+
             // Instant local device command path when matched or in Local-Only Privacy Mode
             val directAction = CommandParser.detectDirectLocalAction(prompt)
             if (directAction != null) {
                 val execution = executeAction(directAction, lang)
+                val reply = execution.replyMessage
+                appendChatMessage(
+                    ChatMessageEntity(
+                        role = "jarvis",
+                        content = reply,
+                        languageCode = lang.code,
+                        actionBadge = execution.badge
+                    ),
+                    persist = currentSettings.saveChatHistory
+                )
+                _aiUiState.value = AiUiState.Idle
+                if (currentSettings.autoSpeakResponses) {
+                    voiceEngine.speak(reply)
+                }
+                return@launch
+            }
+
+            val localAutomation = JarvisAutomation.detectLocal(prompt)
+            if (localAutomation != null) {
+                val execution = executeAction(localAutomation, lang)
                 val reply = execution.replyMessage
                 appendChatMessage(
                     ChatMessageEntity(
@@ -225,7 +437,11 @@ class JarvisViewModel(
             // Cloud Gemini AI path via Firebase AI Logic
             _aiUiState.value = AiUiState.Thinking
             try {
-                val historySnapshot = chatMessages.value.dropLast(1)
+                val historySnapshot = JarvisAutomation.buildHistory(
+                    prior = priorMessages,
+                    language = lang,
+                    memory = jarvisMemory.list()
+                )
                 val telemetrySnapshot = if (currentSettings.shareTelemetryWithAi) telemetry.value else null
                 val appNames = _installedApps.value.map { it.label }
 
@@ -252,10 +468,12 @@ class JarvisViewModel(
 
                 var actionBadge: String? = null
                 if (parsedAction != null) {
-                    val exec = executeAction(parsedAction!!, lang)
+                    val exec = executeAction(parsedAction!!, lang, completedText)
                     actionBadge = exec.badge
                     if (completedText.isBlank()) {
                         completedText = exec.replyMessage
+                    } else if (exec.appendToReply && exec.replyMessage.isNotBlank()) {
+                        completedText = completedText + "\n\n" + exec.replyMessage
                     }
                 }
 
@@ -263,18 +481,19 @@ class JarvisViewModel(
                     throw IllegalStateException("Empty response from Gemini.")
                 }
 
+                val spokenText = JarvisAutomation.speakable(completedText)
                 appendChatMessage(
                     ChatMessageEntity(
                         role = "jarvis",
-                        content = completedText,
+                        content = JarvisAutomation.displayText(completedText),
                         languageCode = lang.code,
                         actionBadge = actionBadge
                     ),
                     persist = currentSettings.saveChatHistory
                 )
                 _aiUiState.value = AiUiState.Idle
-                if (currentSettings.autoSpeakResponses) {
-                    voiceEngine.speak(completedText)
+                if (currentSettings.autoSpeakResponses && spokenText.isNotBlank()) {
+                    voiceEngine.speak(spokenText)
                 }
             } catch (e: CancellationException) {
                 _aiUiState.value = AiUiState.Idle
@@ -303,6 +522,17 @@ class JarvisViewModel(
     }
 
     fun toggleVoiceListening() {
+        // In continuous mode the mic is always on: tapping stops continuous listening
+        // for this app session. The persisted setting stays ON (setContinuousListening
+        // in Settings controls it permanently); syncContinuousListening restarts it
+        // only on the next settings/lifecycle sync.
+        if (continuousActive) {
+            continuousActive = false
+            continuousLanguageStarted = null
+            voiceEngine.stopContinuousListening()
+            WakeWordService.stop(appContext)
+            return
+        }
         if (isListening.value) {
             voiceEngine.stopListening()
         } else {
@@ -311,12 +541,43 @@ class JarvisViewModel(
                 _events.tryEmit("Microphone permission is required for voice commands.")
                 return
             }
-            voiceEngine.startListening(settings.value.language) { transcript ->
-                sendMessage(transcript)
+            if (settings.value.continuousListening) {
+                continuousActive = true
+                continuousLanguageStarted = settings.value.language
+                voiceEngine.startContinuousListening(settings.value.language) { transcript ->
+                    sendVoiceMessage(transcript)
+                }
+            } else {
+                voiceEngine.startListening(settings.value.language) { transcript ->
+                    sendVoiceMessage(transcript)
+                }
             }
         }
     }
+    fun startWakeListening() {
+        refreshPermissions()
+        if (!_permissionStatus.value.microphoneGranted) return
+        // Continuous session already owns the mic — a wake intent must not spawn a second one.
+        if (continuousActive || voiceEngine.isContinuousEnabled()) return
+        if (isListening.value) return
+        voiceEngine.startListening(settings.value.language) { transcript ->
+            sendVoiceMessage(transcript)
+        }
+    }
 
+    /**
+     * Entry point for commands recognised in the background by WakeWordService
+     * (Continuous Mode). Delivered exactly like a mic utterance: strip an optional
+     * wake prefix, then run the normal sendMessage path (PhoneSkills, agent router,
+     * Gemini) with voice-origin speaking enabled.
+     */
+    fun onContinuousCommand(rawCommand: String) {
+        val clean = com.example.agent.WakeWordText.stripWakePrefix(rawCommand)
+            .ifBlank { rawCommand.trim() }
+        if (clean.isEmpty()) return
+        if (!com.example.agent.WakeWordText.isAcceptableCommand(clean)) return
+        sendVoiceMessage(clean)
+    }
     fun speakText(text: String) {
         voiceEngine.speak(text)
     }
@@ -444,6 +705,14 @@ class JarvisViewModel(
         viewModelScope.launch { settingsRepository.setVoicePitch(pitch) }
     }
 
+    fun setElevenLabsApiKey(key: String) {
+        viewModelScope.launch { settingsRepository.setElevenLabsApiKey(key) }
+    }
+
+    fun setElevenLabsVoiceId(id: String) {
+        viewModelScope.launch { settingsRepository.setElevenLabsVoiceId(id) }
+    }
+
     fun setSaveChatHistory(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setSaveChatHistory(enabled) }
     }
@@ -458,6 +727,19 @@ class JarvisViewModel(
 
     fun setHighIntensityAnimations(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setHighIntensityAnimations(enabled) }
+    }
+
+    fun setContinuousListening(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setContinuousListening(enabled)
+            // Apply immediately (do not wait for the settings flow round-trip).
+            val s = settings.value.copy(continuousListening = enabled)
+            syncContinuousListening(s)
+            _events.tryEmit(
+                if (enabled) "Continuous Listening on — just speak, no Hey Jarvis needed."
+                else "Continuous Listening off — use the mic button or Hey Jarvis."
+            )
+        }
     }
 
     fun purgeAllLocalData() {
@@ -477,6 +759,270 @@ class JarvisViewModel(
         voiceEngine.speak(sample)
     }
 
+    // ---------------------------------------------------------------------------------------
+    // Agent / browser / security API used by the UI and the voice router
+    // ---------------------------------------------------------------------------------------
+
+    private fun sendVoiceMessage(transcript: String) {
+        voiceOriginPending = true
+        sendMessage(transcript)
+    }
+
+    private suspend fun postJarvis(
+        text: String,
+        badge: String?,
+        spoken: String = text,
+        forceSpeak: Boolean = false
+    ) {
+        val s = settings.value
+        appendChatMessage(
+            ChatMessageEntity(
+                role = "jarvis",
+                content = text,
+                languageCode = s.language.code,
+                actionBadge = badge
+            ),
+            persist = s.saveChatHistory
+        )
+        if (s.autoSpeakResponses || forceSpeak) {
+            val sp = JarvisAutomation.speakable(spoken)
+            if (sp.isNotBlank()) voiceEngine.speak(sp)
+        }
+    }
+
+    /** Returns true when the text was one of the new commands (or a yes/no for a pending confirmation). */
+    private suspend fun handleFeatureCommand(
+        prompt: String,
+        s: JarvisSettings,
+        lang: AppLanguage,
+        fromVoice: Boolean
+    ): Boolean {
+        val t = AgentText.get(lang)
+
+        if (agentRunner.pendingConfirm.value != null) {
+            val answer = VoiceCommandRouter.parseConfirmation(prompt)
+            if (answer != null) {
+                agentRunner.answerConfirmation(answer)
+                return true
+            }
+        }
+
+        val intent = VoiceCommandRouter.route(prompt) ?: return false
+        when (intent) {
+            is VoiceIntent.StartAgent -> when {
+                s.localOnlyPrivacyMode -> postJarvis(t.localOnlyBlocked, "AGENT • OFFLINE", forceSpeak = fromVoice)
+                agentRunner.isRunning -> postJarvis(t.agentAlreadyRunning, "AGENT", forceSpeak = fromVoice)
+                else -> {
+                    postJarvis(t.agentStarted, "AGENT", forceSpeak = fromVoice)
+                    startAgent(intent.goal, byVoice = fromVoice)
+                }
+            }
+            VoiceIntent.StopAgent -> {
+                if (agentRunner.isRunning) {
+                    agentRunner.stop()
+                    postJarvis(t.agentStoppedReply, "AGENT", forceSpeak = fromVoice)
+                } else {
+                    postJarvis(t.agentNoneRunning, "AGENT", forceSpeak = fromVoice)
+                }
+            }
+            VoiceIntent.SecurityScan -> {
+                postJarvis(t.scanStartedReply, "SECURITY", forceSpeak = false)
+                runSecurityScan(postToChat = true, speak = fromVoice)
+            }
+            is VoiceIntent.CheckUrl -> {
+                val risk = UrlRiskAnalyzer.analyze(intent.url)
+                postJarvis(
+                    risk.normalizedUrl.take(80) + "\n" + SecurityReportFormatter.urlVerdict(risk, lang),
+                    "LINK • ${risk.level.name}",
+                    forceSpeak = fromVoice
+                )
+            }
+            is VoiceIntent.Browse -> {
+                val url = VoiceCommandRouter.browseTargetToUrl(intent.target)
+                val risk = UrlRiskAnalyzer.analyze(url)
+                when {
+                    risk.blocked -> postJarvis(t.urlBlockedReply, "BROWSER", forceSpeak = fromVoice)
+                    risk.isHighRisk -> postJarvis(
+                        SecurityReportFormatter.urlVerdict(risk, lang) + "\n" + risk.normalizedUrl.take(80),
+                        "LINK • HIGH",
+                        forceSpeak = fromVoice
+                    )
+                    else -> {
+                        val note = if (risk.level.weight >= Severity.MEDIUM.weight) {
+                            "\n" + SecurityReportFormatter.urlVerdict(risk, lang)
+                        } else {
+                            ""
+                        }
+                        postJarvis(t.browserOpeningReply + note, "BROWSER", spoken = t.browserOpeningReply, forceSpeak = fromVoice)
+                        viewModelScope.launch { browserController.open(risk.normalizedUrl) }
+                    }
+                }
+            }
+            VoiceIntent.CloseBrowser -> {
+                browserController.hide()
+                postJarvis(t.browserClosedReply, "BROWSER", forceSpeak = fromVoice)
+            }
+        }
+        return true
+    }
+
+    fun startAgent(goal: String, byVoice: Boolean = false) {
+        val lang = settings.value.language
+        val t = AgentText.get(lang)
+        if (settings.value.localOnlyPrivacyMode) {
+            _events.tryEmit(t.localOnlyBlocked)
+            return
+        }
+        if (agentRunner.isRunning) {
+            _events.tryEmit(t.agentAlreadyRunning)
+            return
+        }
+        agentStartedByVoice = byVoice
+        voiceEngine.stopSpeaking()
+        agentRunner.start(goal, lang) { status -> onAgentFinished(status, byVoice) }
+    }
+
+    private fun onAgentFinished(status: AgentStatus, forceSpeak: Boolean) {
+        viewModelScope.launch {
+            when (status) {
+                is AgentStatus.Finished -> postJarvis(status.answer, "AGENT • DONE", forceSpeak = forceSpeak)
+                is AgentStatus.Failed -> postJarvis(status.message, "AGENT • STOPPED", forceSpeak = forceSpeak)
+                else -> Unit
+            }
+        }
+    }
+
+    fun stopAgent() {
+        agentRunner.stop()
+    }
+
+    fun clearAgentLog() {
+        agentRunner.clearLog()
+    }
+
+    fun answerAgentConfirmation(approved: Boolean) {
+        confirmJob?.cancel()
+        voiceEngine.stopListening()
+        agentRunner.answerConfirmation(approved)
+    }
+
+    /** Mic button on the Agent screen: whatever is said becomes the goal (unless it is another command). */
+    fun listenForAgentGoal() {
+        refreshPermissions()
+        if (!_permissionStatus.value.microphoneGranted) {
+            _events.tryEmit(AgentText.get(settings.value.language).needsMic)
+            return
+        }
+        if (continuousActive || voiceEngine.isContinuousEnabled()) {
+            // Continuous session owns the mic; speaking the goal directly works.
+            // Tapping again stops everything so the user can type instead.
+            continuousActive = false
+            continuousLanguageStarted = null
+            voiceEngine.stopContinuousListening()
+            WakeWordService.stop(appContext)
+            return
+        }
+        if (isListening.value) {
+            voiceEngine.stopListening()
+            return
+        }
+        voiceEngine.startListening(settings.value.language) { transcript ->
+            when (val intent = VoiceCommandRouter.route(transcript)) {
+                null -> startAgent(transcript, byVoice = true)
+                is VoiceIntent.StartAgent -> startAgent(intent.goal, byVoice = true)
+                else -> sendVoiceMessage(transcript)
+            }
+        }
+    }
+
+    fun runSecurityScan(postToChat: Boolean = false, speak: Boolean = false) {
+        if (_securityScanning.value) return
+        viewModelScope.launch {
+            _securityScanning.value = true
+            val lang = settings.value.language
+            try {
+                val report = withContext(Dispatchers.Default) { securityAuditor.audit() }
+                _securityReport.value = report
+                if (postToChat) {
+                    postJarvis(
+                        text = SecurityReportFormatter.chatText(report, lang),
+                        badge = "SECURITY • ${report.score}/100",
+                        spoken = SecurityReportFormatter.speakable(report, lang),
+                        forceSpeak = speak
+                    )
+                } else if (speak) {
+                    voiceEngine.speak(SecurityReportFormatter.speakable(report, lang))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Security scan failed", e)
+                _events.tryEmit("Security scan failed: ${e.localizedMessage ?: "unknown error"}")
+            } finally {
+                _securityScanning.value = false
+            }
+        }
+    }
+
+    fun speakSecuritySummary() {
+        val report = _securityReport.value ?: return
+        voiceEngine.speak(SecurityReportFormatter.speakable(report, settings.value.language))
+    }
+
+    fun showBrowser() = browserController.show()
+
+    fun hideBrowser() = browserController.hide()
+
+    fun clearBrowserData() {
+        viewModelScope.launch {
+            browserController.clearBrowsingData()
+            _events.tryEmit("Browser data cleared.")
+        }
+    }
+
+    private fun onConfirmationRequested(req: ConfirmRequest) {
+        val t = AgentText.get(settings.value.language)
+        val spoken = req.title + ". " + req.detail.lineSequence().first() + ". " + t.confirmVoiceHint
+        confirmJob?.cancel()
+        confirmJob = viewModelScope.launch {
+            val speak = settings.value.autoSpeakResponses || agentStartedByVoice
+            if (!speak) return@launch
+            voiceEngine.speak(JarvisAutomation.speakable(spoken))
+            if (!agentStartedByVoice) return@launch
+            awaitSpeechEnd()
+            listenForConfirmation(req.id, 0)
+        }
+    }
+
+    private suspend fun awaitSpeechEnd() {
+        withTimeoutOrNull(3_000L) { isSpeaking.first { it } }
+        withTimeoutOrNull(25_000L) { isSpeaking.first { !it } }
+    }
+
+    private fun listenForConfirmation(id: Long, attempt: Int) {
+        refreshPermissions()
+        if (!_permissionStatus.value.microphoneGranted) return
+        if (agentRunner.pendingConfirm.value?.id != id) return
+        voiceEngine.startListening(settings.value.language) { transcript ->
+            if (agentRunner.pendingConfirm.value?.id != id) return@startListening
+            when (VoiceCommandRouter.parseConfirmation(transcript)) {
+                true -> agentRunner.answerConfirmation(true)
+                false -> agentRunner.answerConfirmation(false)
+                null -> {
+                    val t = AgentText.get(settings.value.language)
+                    _events.tryEmit(t.sayYesOrNo)
+                    if (attempt < 2) {
+                        confirmJob = viewModelScope.launch {
+                            voiceEngine.speak(t.sayYesOrNo)
+                            awaitSpeechEnd()
+                            listenForConfirmation(id, attempt + 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private suspend fun appendChatMessage(message: ChatMessageEntity, persist: Boolean) {
         if (persist) {
             repository.addChatMessage(message)
@@ -485,10 +1031,22 @@ class JarvisViewModel(
         }
     }
 
-    private data class ActionExecution(val badge: String, val replyMessage: String)
+    private data class ActionExecution(
+        val badge: String,
+        val replyMessage: String,
+        val appendToReply: Boolean = false
+    )
 
-    private suspend fun executeAction(action: JarvisAction, language: AppLanguage): ActionExecution {
+    private suspend fun executeAction(
+        action: JarvisAction,
+        language: AppLanguage,
+        bodyText: String = ""
+    ): ActionExecution {
         return when (action) {
+            is JarvisAction.Automation -> {
+                val r = JarvisAutomation.execute(appContext, jarvisMemory, action, bodyText, language)
+                ActionExecution(r.badge, r.reply, r.appendToReply)
+            }
             is JarvisAction.CreateNote -> {
                 repository.addNote(action.title, action.content)
                 ActionExecution(
@@ -585,6 +1143,21 @@ class JarvisViewModel(
                     is LaunchResult.Failed -> ActionExecution("LAUNCH FAILED", res.reason)
                 }
             }
+                        is JarvisAction.PlayMedia -> {
+                val res = com.example.ai.MediaLauncher(appContext).play(action.query)
+                when (res) {
+                    is LaunchResult.Launched -> ActionExecution(
+                        badge = "PLAY • ${res.targetName.uppercase()}",
+                        replyMessage = when (language) {
+                            AppLanguage.BENGALI -> "${res.targetName}-এ \"${action.query}\" চালু করছি।"
+                            AppLanguage.HINDI -> "${res.targetName} पर \"${action.query}\" चला रहा हूँ।"
+                            AppLanguage.ENGLISH -> "Playing \"${action.query}\" on ${res.targetName}."
+                        }
+                    )
+                    is LaunchResult.NotFound -> ActionExecution("PLAY FAILED", "\"${action.query}\" চালানো যায়নি।")
+                    is LaunchResult.Failed -> ActionExecution("PLAY FAILED", res.reason)
+                }
+                        }
             JarvisAction.BatteryStatus -> {
                 val t = telemetryManager.captureCurrentTelemetry()
                 ActionExecution(
@@ -613,6 +1186,7 @@ class JarvisViewModel(
     override fun onCleared() {
         super.onCleared()
         voiceEngine.release()
+        browserController.destroy()
     }
 }
 
@@ -639,3 +1213,4 @@ class JarvisViewModelFactory(private val context: Context) : ViewModelProvider.F
         ) as T
     }
 }
+

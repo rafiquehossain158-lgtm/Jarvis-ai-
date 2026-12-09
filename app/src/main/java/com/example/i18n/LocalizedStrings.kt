@@ -86,7 +86,14 @@ data class JarvisStrings(
     val purgeDataConfirmTitle: String,
     val purgeDataConfirmBody: String,
     val confirmLabel: String,
-    val privacyActiveBanner: String
+    val privacyActiveBanner: String,
+    val continuousListeningTitle: String,
+    val continuousListeningDesc: String,
+    val voiceStateListening: String,
+    val voiceStateThinking: String,
+    val voiceStateSpeaking: String,
+    val continuousOn: String,
+    val continuousOff: String
 )
 
 object StringsCatalog {
@@ -186,7 +193,14 @@ object StringsCatalog {
         purgeDataConfirmTitle = "Confirm Data Purge",
         purgeDataConfirmBody = "This will permanently delete all local chat history, notes, reminders, and alarms.",
         confirmLabel = "Purge Now",
-        privacyActiveBanner = "LOCAL SHIELD ACTIVE — Cloud AI paused; local commands ready."
+        privacyActiveBanner = "LOCAL SHIELD ACTIVE — Cloud AI paused; local commands ready.",
+        continuousListeningTitle = "Continuous Listening Voice Mode",
+        continuousListeningDesc = "Jarvis listens all the time. Just speak directly — no need to say Hey Jarvis. Works while the app is open and in the background (mic notification stays visible).",
+        voiceStateListening = "LISTENING",
+        voiceStateThinking = "PROCESSING",
+        voiceStateSpeaking = "SPEAKING",
+        continuousOn = "Continuous ON",
+        continuousOff = "Wake-word mode"
     )
 
     private val BengaliStrings = JarvisStrings(
@@ -279,7 +293,14 @@ object StringsCatalog {
         purgeDataConfirmTitle = "সব ডেটা মুছে ফেলবেন?",
         purgeDataConfirmBody = "এতে সব চ্যাট হিস্ট্রি, নোট, রিমাইন্ডার এবং অ্যালার্ম স্থায়ীভাবে মুছে যাবে।",
         confirmLabel = "সব মুছুন",
-        privacyActiveBanner = "লোকাল শিল্ড সক্রিয় — ক্লাউড AI বিরতিতে আছে; লোকাল কমান্ড চালু।"
+        privacyActiveBanner = "লোকাল শিল্ড সক্রিয় — ক্লাউড AI বিরতিতে আছে; লোকাল কমান্ড চালু।",
+        continuousListeningTitle = "Continuous Listening Voice Mode",
+        continuousListeningDesc = "জার্ভিস সবসময় শুনবে। সরাসরি কথা বলুন — Hey Jarvis বলার প্রয়োজন নেই। অ্যাপ খোলা অবস্থায় ও ব্যাকগ্রাউন্ডে (মাইকের নোটিফিকেশন দৃশ্যমান থাকবে) কাজ করবে।",
+        voiceStateListening = "শুনছি",
+        voiceStateThinking = "ভাবছি",
+        voiceStateSpeaking = "বলছি",
+        continuousOn = "Continuous চালু",
+        continuousOff = "Wake-word মোড"
     )
 
     private val HindiStrings = JarvisStrings(
@@ -372,6 +393,13 @@ object StringsCatalog {
         purgeDataConfirmTitle = "डेटा मिटाने की पुष्टि करें",
         purgeDataConfirmBody = "इससे सभी चैट, नोट्स, रिमाइंडर और अलार्म स्थायी रूप से हट जाएंगे।",
         confirmLabel = "डेटा मिटाएँ",
-        privacyActiveBanner = "लोकल शील्ड सक्रिय — क्लाउड AI रुका हुआ है; लोकल कमांड तैयार।"
+        privacyActiveBanner = "लोकल शील्ड सक्रिय — क्लाउड AI रुका हुआ है; लोकल कमांड तैयार।",
+        continuousListeningTitle = "Continuous Listening Voice Mode",
+        continuousListeningDesc = "Jarvis हमेशा सुनेगा। सीधे बोलिए — Hey Jarvis कहने की ज़रूरत नहीं। ऐप खुले रहने पर और बैकग्राउंड में (माइक नोटिफिकेशन दिखता रहेगा) काम करेगा।",
+        voiceStateListening = "सुन रहा हूँ",
+        voiceStateThinking = "सोच रहा हूँ",
+        voiceStateSpeaking = "बोल रहा हूँ",
+        continuousOn = "Continuous चालू",
+        continuousOff = "Wake-word मोड"
     )
 }

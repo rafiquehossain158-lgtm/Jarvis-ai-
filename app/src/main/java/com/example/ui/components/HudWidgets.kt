@@ -37,6 +37,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -223,112 +226,85 @@ fun ChatMessageCard(
         else -> hudColors.glowPrimary
     }
     val timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.timestamp))
+    val textShadow = Shadow(color = Color.Black, offset = Offset(0f, 2f), blurRadius = 8f)
+    val textColor = when {
+        message.isError -> hudColors.statusCritical
+        isUser -> accent
+        else -> Color(0xFFEAF6F4)
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
     ) {
         Column(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth(0.90f)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = if (isUser) 16.dp else 4.dp,
-                        topEnd = if (isUser) 4.dp else 16.dp,
-                        bottomStart = 16.dp,
-                        bottomEnd = 16.dp
-                    )
-                )
-                .background(
-                    if (isUser) {
-                        hudColors.glowSecondary.copy(alpha = 0.16f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.90f)
-                    }
-                )
-                .border(
-                    width = 1.dp,
-                    color = accent.copy(alpha = if (isUser) 0.45f else 0.35f),
-                    shape = RoundedCornerShape(
-                        topStart = if (isUser) 16.dp else 4.dp,
-                        topEnd = if (isUser) 4.dp else 16.dp,
-                        bottomStart = 16.dp,
-                        bottomEnd = 16.dp
-                    )
-                )
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+            modifier = Modifier.fillMaxWidth(0.92f),
+            horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
         ) {
+            // Remote feature (preserved): speaker label + timestamp row.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (isUser) "YOU" else "J.A.R.V.I.S.",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accent
-                    )
-                    if (!message.actionBadge.isNullOrBlank()) {
-                        Text(
-                            text = message.actionBadge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(accent)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
+                Text(
+                    text = if (isUser) "YOU" else "J.A.R.V.I.S.",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, shadow = textShadow),
+                    color = accent
+                )
                 Text(
                     text = timeText,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(shadow = textShadow),
                     color = hudColors.textMuted
                 )
             }
+            Spacer(modifier = Modifier.size(2.dp))
 
-            Spacer(modifier = Modifier.size(6.dp))
+            if (!message.actionBadge.isNullOrBlank()) {
+                Text(
+                    text = message.actionBadge,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    color = accent,
+                    modifier = Modifier.padding(bottom = 1.dp)
+                )
+            }
 
             Text(
-                text = message.content,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (message.isError) hudColors.statusCritical else MaterialTheme.colorScheme.onSurface
+                text = com.example.device.VoiceTags.strip(message.content),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    shadow = textShadow
+                ),
+                textAlign = if (isUser) TextAlign.End else TextAlign.Start,
+                color = textColor
             )
 
             if (!isUser && !message.isError) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
                         onClick = { onSpeak(message.content) },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                             contentDescription = strings.speakReply,
-                            tint = accent,
-                            modifier = Modifier.size(18.dp)
+                            tint = accent.copy(alpha = 0.8f),
+                            modifier = Modifier.size(15.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
                     IconButton(
-                        onClick = { onCopy(message.content) },
-                        modifier = Modifier.size(36.dp)
+                        onClick = { onCopy(com.example.device.VoiceTags.strip(message.content)) },
+                        modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.ContentCopy,
                             contentDescription = strings.copyReply,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
+                            tint = Color(0xFFB8C7C4).copy(alpha = 0.7f),
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }

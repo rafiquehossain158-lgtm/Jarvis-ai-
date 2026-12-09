@@ -62,7 +62,7 @@ enum class CoreVisualMode {
 }
 
 @Composable
-fun ArcReactorCore(
+fun ArcReactorCoreClassic(
     mode: CoreVisualMode,
     rmsLevel: Float,
     statusLabel: String,

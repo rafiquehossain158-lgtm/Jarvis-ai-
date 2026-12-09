@@ -17,8 +17,24 @@ data class JarvisHudColors(
     val statusNominal: Color = NominalGreen,
     val statusWarning: Color = WarningAmber,
     val statusCritical: Color = AlertCrimson,
-    val textMuted: Color = TextHudMuted
-)
+    val textMuted: Color = TextHudMuted,
+    // Per-screen accent identity used by JarvisApp navigation for the active route.
+    val accentCore: Color = CoreAccentTeal,
+    val accentAgent: Color = AgentAccentViolet,
+    val accentSecurity: Color = SecurityAccentEmerald,
+    val accentTasks: Color = TasksAccentAmber,
+    val accentSystems: Color = SystemsAccentBlue,
+    val accentConfig: Color = ConfigAccentRose
+) {
+    fun accentForRoute(route: String?): Color = when (route) {
+        "agent" -> accentAgent
+        "security" -> accentSecurity
+        "workspace" -> accentTasks
+        "systems" -> accentSystems
+        "config" -> accentConfig
+        else -> accentCore
+    }
+}
 
 val LocalJarvisHudColors = staticCompositionLocalOf { JarvisHudColors() }
 

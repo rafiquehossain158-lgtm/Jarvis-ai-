@@ -21,10 +21,14 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -54,9 +58,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.agent.AgentStatus
+import com.example.agent.AgentText
 import com.example.data.prefs.AppLanguage
 import com.example.i18n.StringsCatalog
+import com.example.ui.components.AgentConfirmDialog
+import com.example.ui.components.BrowserOverlay
 import com.example.ui.components.HudTelemetryStrip
+import com.example.ui.screens.AgentScreen
+import com.example.ui.screens.SecurityScreen
 import com.example.ui.screens.AppsSystemsScreen
 import com.example.ui.screens.CoreChatScreen
 import com.example.ui.screens.SettingsPrivacyScreen
@@ -68,6 +78,8 @@ import kotlinx.coroutines.launch
 
 object JarvisRoutes {
     const val CORE = "core"
+    const val AGENT = "agent"
+    const val SECURITY = "security"
     const val WORKSPACE = "workspace"
     const val SYSTEMS = "systems"
     const val CONFIG = "config"
@@ -96,8 +108,15 @@ fun JarvisApp(viewModel: JarvisViewModel) {
     val partialTranscript by viewModel.partialTranscript.collectAsStateWithLifecycle()
     val voiceError by viewModel.voiceError.collectAsStateWithLifecycle()
     val permissionStatus by viewModel.permissionStatus.collectAsStateWithLifecycle()
+    val agentLog by viewModel.agentLog.collectAsStateWithLifecycle()
+    val agentStatus by viewModel.agentStatus.collectAsStateWithLifecycle()
+    val pendingConfirm by viewModel.pendingConfirm.collectAsStateWithLifecycle()
+    val browserState by viewModel.browserState.collectAsStateWithLifecycle()
+    val securityReport by viewModel.securityReport.collectAsStateWithLifecycle()
+    val securityScanning by viewModel.securityScanning.collectAsStateWithLifecycle()
 
     val strings = remember(settings.language) { StringsCatalog.get(settings.language) }
+    val agentStrings = remember(settings.language) { AgentText.get(settings.language) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val navController = rememberNavController()
@@ -107,8 +126,15 @@ fun JarvisApp(viewModel: JarvisViewModel) {
     ) { granted ->
         viewModel.refreshPermissions()
         if (granted) {
+            // If Continuous Listening was just switched ON it starts via the settings
+            // sync; otherwise this is the classic one-shot mic tap. toggleVoiceListening
+            // already handles both (and never starts a duplicate session).
             viewModel.toggleVoiceListening()
         } else {
+            // Permission denied: make sure a pending Continuous-ON does not pretend
+            // to listen. The DataStore value stays as the user set it; sync will
+            // keep the recogniser off until permission is granted.
+            viewModel.setContinuousListening(false)
             scope.launch {
                 snackbarHostState.showSnackbar("Microphone permission is needed for voice input.")
             }
@@ -131,9 +157,11 @@ fun JarvisApp(viewModel: JarvisViewModel) {
         val hudColors = LocalJarvisHudColors.current
         val glow = hudColors.glowPrimary
 
-        val destinations = remember(strings) {
+        val destinations = remember(strings, agentStrings) {
             listOf(
                 NavDestinationItem(JarvisRoutes.CORE, strings.navCore, Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
+                NavDestinationItem(JarvisRoutes.AGENT, agentStrings.navAgent, Icons.Filled.SmartToy, Icons.Outlined.SmartToy),
+                NavDestinationItem(JarvisRoutes.SECURITY, agentStrings.navSecurity, Icons.Filled.Shield, Icons.Outlined.Shield),
                 NavDestinationItem(JarvisRoutes.WORKSPACE, strings.navTasks, Icons.Filled.Checklist, Icons.Outlined.Checklist),
                 NavDestinationItem(JarvisRoutes.SYSTEMS, strings.navSystems, Icons.Filled.Apps, Icons.Outlined.Apps),
                 NavDestinationItem(JarvisRoutes.CONFIG, strings.navConfig, Icons.Filled.Settings, Icons.Outlined.Settings)
@@ -227,7 +255,8 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                                             contentDescription = item.label
                                         )
                                     },
-                                    label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
+                                    label = { Text(item.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                                    alwaysShowLabel = false,
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                                         selectedTextColor = glow,
@@ -317,6 +346,39 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                                     )
                                 }
 
+                                composable(JarvisRoutes.AGENT) {
+                                    AgentScreen(
+                                        strings = agentStrings,
+                                        log = agentLog,
+                                        status = agentStatus,
+                                        isListening = isListening,
+                                        localOnlyPrivacy = settings.localOnlyPrivacyMode,
+                                        onRun = { goal -> viewModel.startAgent(goal) },
+                                        onStop = viewModel::stopAgent,
+                                        onListen = {
+                                            if (permissionStatus.microphoneGranted) {
+                                                viewModel.listenForAgentGoal()
+                                            } else {
+                                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            }
+                                        },
+                                        onShowBrowser = viewModel::showBrowser,
+                                        onClearLog = viewModel::clearAgentLog
+                                    )
+                                }
+
+                                composable(JarvisRoutes.SECURITY) {
+                                    SecurityScreen(
+                                        strings = agentStrings,
+                                        language = settings.language,
+                                        report = securityReport,
+                                        scanning = securityScanning,
+                                        onScan = { viewModel.runSecurityScan() },
+                                        onReadAloud = viewModel::speakSecuritySummary,
+                                        onOpenSettings = viewModel::openSettings
+                                    )
+                                }
+
                                 composable(JarvisRoutes.WORKSPACE) {
                                     WorkspaceScreen(
                                         strings = strings,
@@ -366,6 +428,8 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                                         onSetAutoSpeak = viewModel::setAutoSpeak,
                                         onSetSpeechRate = viewModel::setSpeechRate,
                                         onSetVoicePitch = viewModel::setVoicePitch,
+                                        onSetElevenLabsApiKey = viewModel::setElevenLabsApiKey,
+                                        onSetElevenLabsVoiceId = viewModel::setElevenLabsVoiceId,
                                         onTestVoice = viewModel::testVoice,
                                         onRequestMicPermission = {
                                             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -380,6 +444,14 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                                         onSetSaveChatHistory = viewModel::setSaveChatHistory,
                                         onSetShareTelemetry = viewModel::setShareTelemetryWithAi,
                                         onSetHighIntensityAnimations = viewModel::setHighIntensityAnimations,
+                                        onSetContinuousListening = { enabled ->
+                                            if (enabled && !permissionStatus.microphoneGranted) {
+                                                micPermissionLauncher.launch(
+                                                    Manifest.permission.RECORD_AUDIO
+                                                )
+                                            }
+                                            viewModel.setContinuousListening(enabled)
+                                        },
                                         onPurgeAllData = viewModel::purgeAllLocalData
                                     )
                                 }
@@ -388,6 +460,30 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                     }
                 }
             }
+
+            // In-app browser that the AI agent drives; the user can watch, stop or close it.
+            if (browserState.visible) {
+                BrowserOverlay(
+                    controller = viewModel.browserController,
+                    state = browserState,
+                    strings = agentStrings,
+                    agentRunning = agentStatus is AgentStatus.Running,
+                    onBackPage = { scope.launch { viewModel.browserController.back() } },
+                    onClose = viewModel::hideBrowser,
+                    onStopAgent = viewModel::stopAgent,
+                    onClearData = viewModel::clearBrowserData
+                )
+            }
+        }
+
+        // Asks before any risky agent step (also answerable by voice: "yes" / "no").
+        pendingConfirm?.let { request ->
+            AgentConfirmDialog(
+                request = request,
+                strings = agentStrings,
+                onApprove = { viewModel.answerAgentConfirmation(true) },
+                onDeny = { viewModel.answerAgentConfirmation(false) }
+            )
         }
     }
 }

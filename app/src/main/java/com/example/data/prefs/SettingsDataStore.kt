@@ -69,7 +69,11 @@ data class JarvisSettings(
     val saveChatHistory: Boolean = true,
     val localOnlyPrivacyMode: Boolean = false,
     val shareTelemetryWithAi: Boolean = true,
-    val highIntensityAnimations: Boolean = true
+    val highIntensityAnimations: Boolean = true,
+    /** When true, Jarvis listens continuously and answers direct speech (no "Hey Jarvis" needed). */
+    val continuousListening: Boolean = true,
+    val elevenLabsApiKey: String = "",
+    val elevenLabsVoiceId: String = ""
 )
 
 class SettingsRepository(private val context: Context) {
@@ -84,6 +88,9 @@ class SettingsRepository(private val context: Context) {
         val LOCAL_ONLY_MODE = booleanPreferencesKey("local_only_privacy_mode")
         val SHARE_TELEMETRY = booleanPreferencesKey("share_telemetry_with_ai")
         val HIGH_INTENSITY_ANIMATIONS = booleanPreferencesKey("high_intensity_animations")
+        val CONTINUOUS_LISTENING = booleanPreferencesKey("continuous_listening")
+        val ELEVEN_API_KEY = stringPreferencesKey("eleven_labs_api_key")
+        val ELEVEN_VOICE_ID = stringPreferencesKey("eleven_labs_voice_id")
     }
 
     val settingsFlow: Flow<JarvisSettings> = context.jarvisDataStore.data.map { prefs ->
@@ -96,7 +103,10 @@ class SettingsRepository(private val context: Context) {
             saveChatHistory = prefs[Keys.SAVE_CHAT_HISTORY] ?: true,
             localOnlyPrivacyMode = prefs[Keys.LOCAL_ONLY_MODE] ?: false,
             shareTelemetryWithAi = prefs[Keys.SHARE_TELEMETRY] ?: true,
-            highIntensityAnimations = prefs[Keys.HIGH_INTENSITY_ANIMATIONS] ?: true
+            highIntensityAnimations = prefs[Keys.HIGH_INTENSITY_ANIMATIONS] ?: true,
+            continuousListening = prefs[Keys.CONTINUOUS_LISTENING] ?: true,
+            elevenLabsApiKey = prefs[Keys.ELEVEN_API_KEY] ?: "",
+            elevenLabsVoiceId = prefs[Keys.ELEVEN_VOICE_ID] ?: ""
         )
     }
 
@@ -134,5 +144,17 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setHighIntensityAnimations(enabled: Boolean) {
         context.jarvisDataStore.edit { it[Keys.HIGH_INTENSITY_ANIMATIONS] = enabled }
+    }
+
+    suspend fun setContinuousListening(enabled: Boolean) {
+        context.jarvisDataStore.edit { it[Keys.CONTINUOUS_LISTENING] = enabled }
+    }
+
+    suspend fun setElevenLabsApiKey(key: String) {
+        context.jarvisDataStore.edit { it[Keys.ELEVEN_API_KEY] = key.trim() }
+    }
+
+    suspend fun setElevenLabsVoiceId(id: String) {
+        context.jarvisDataStore.edit { it[Keys.ELEVEN_VOICE_ID] = id.trim() }
     }
 }

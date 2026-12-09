@@ -32,6 +32,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -47,8 +48,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.prefs.AppLanguage
+import com.example.data.prefs.GeminiApiKeyCard
 import com.example.data.prefs.HudTheme
 import com.example.data.prefs.JarvisSettings
 import com.example.i18n.JarvisStrings
@@ -68,6 +71,8 @@ fun SettingsPrivacyScreen(
     onSetSpeechRate: (Float) -> Unit,
     onSetVoicePitch: (Float) -> Unit,
     onTestVoice: () -> Unit,
+    onSetElevenLabsApiKey: (String) -> Unit = {},
+    onSetElevenLabsVoiceId: (String) -> Unit = {},
     onRequestMicPermission: () -> Unit,
     onRequestNotifPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
@@ -75,6 +80,7 @@ fun SettingsPrivacyScreen(
     onSetSaveChatHistory: (Boolean) -> Unit,
     onSetShareTelemetry: (Boolean) -> Unit,
     onSetHighIntensityAnimations: (Boolean) -> Unit,
+    onSetContinuousListening: (Boolean) -> Unit = {},
     onPurgeAllData: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -139,6 +145,20 @@ fun SettingsPrivacyScreen(
                         onCheckedChange = onSetAutoSpeak
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    // Continuous Listening: ON = just speak (no "Hey Jarvis"), OFF = wake-word/mic only.
+                    // Turning ON without mic permission requests it (handled in JarvisApp wiring).
+                    SwitchRow(
+                        label = strings.continuousListeningTitle,
+                        subtitle = strings.continuousListeningDesc,
+                        checked = settings.continuousListening,
+                        onCheckedChange = { enabled ->
+                            if (enabled && !permissionStatus.microphoneGranted) {
+                                onRequestMicPermission()
+                            }
+                            onSetContinuousListening(enabled)
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "${strings.speechRateLabel}: ${String.format(Locale.US, "%.2fx", settings.speechRate)}",
                         style = MaterialTheme.typography.labelMedium
@@ -164,6 +184,47 @@ fun SettingsPrivacyScreen(
                         Text(strings.testVoiceLabel, color = glow)
                     }
                 }
+            }
+
+            // ElevenLabs Voice (optional expressive voice)
+            item {
+                var keyInput by remember(settings.elevenLabsApiKey) { mutableStateOf(settings.elevenLabsApiKey) }
+                var voiceInput by remember(settings.elevenLabsVoiceId) { mutableStateOf(settings.elevenLabsVoiceId) }
+                HudPanel(modifier = Modifier.fillMaxWidth()) {
+                    SectionTitle(Icons.Default.Mic, "ElevenLabs Voice (optional)")
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = keyInput,
+                        onValueChange = { keyInput = it },
+                        label = { Text("ElevenLabs API key") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth().testTag("eleven_key_field")
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = voiceInput,
+                        onValueChange = { voiceInput = it },
+                        label = { Text("Voice ID (leave empty for default)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("eleven_voice_field")
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            onSetElevenLabsApiKey(keyInput)
+                            onSetElevenLabsVoiceId(voiceInput)
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("eleven_save_button")
+                    ) {
+                        Text("Save voice settings", color = glow)
+                    }
+                }
+            }
+
+            // Gemini Multiple API Keys
+            item {
+                GeminiApiKeyCard()
             }
 
             // Theme Settings
@@ -344,9 +405,17 @@ private fun SwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
@@ -396,14 +465,19 @@ private fun PermissionControlRow(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .background(badgeColor)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)                    .padding(horizontal = 8.dp, vertical = 3.dp)
             )
         }
-        Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         if (!granted) {
             Button(onClick = onGrantClick) {
                 Text(grantButtonLabel)
             }
         }
     }
-}
+                }
+                

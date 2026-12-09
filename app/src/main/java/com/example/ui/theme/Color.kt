@@ -23,6 +23,14 @@ val CobaltSecondary = Color(0xFF00D4FF)
 val EmeraldPrimary = Color(0xFF00F5A0)
 val EmeraldSecondary = Color(0xFF00B8D9)
 
+// Per-Screen Premium Accents (each bottom-nav button keeps its own colour identity)
+val CoreAccentTeal = Color(0xFF27E6D0)
+val AgentAccentViolet = Color(0xFF9D6BFF)
+val SecurityAccentEmerald = Color(0xFF00E676)
+val TasksAccentAmber = Color(0xFFFFB703)
+val SystemsAccentBlue = Color(0xFF4DA3FF)
+val ConfigAccentRose = Color(0xFFFF5C8A)
+
 // Status & Semantic Tokens
 val TextHudPrimary = Color(0xFFEAF8FF)
 val TextHudSecondary = Color(0xFF8FB4CC)

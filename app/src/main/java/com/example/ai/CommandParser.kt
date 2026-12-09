@@ -12,6 +12,8 @@ sealed interface JarvisAction {
     data class LaunchApp(val appName: String) : JarvisAction
     data object BatteryStatus : JarvisAction
     data object DeviceStatus : JarvisAction
+        data class PlayMedia(val query: String) : JarvisAction
+    data class Automation(val kind: String, val args: List<String>) : JarvisAction
 }
 
 data class ParsedModelOutput(
@@ -22,6 +24,29 @@ data class ParsedModelOutput(
 object CommandParser {
 
     private val actionTagRegex = Regex("""\[ACTION:([^\]]+)\]""", RegexOption.IGNORE_CASE)
+
+    private val openVerbs = listOf(
+        "open", "launch", "start ", "run ",
+        "খোলো", "খুলো", "খুলুন", "খোল", "খুল", "চালু", "চালাও", "চালান", "ওপেন", "লঞ্চ", "স্টার্ট",
+        "खोलो", "खोलिए", "खोल", "चालू", "चलाओ", "ओपन", "लॉन्च", "शुरू"
+    )
+
+    /** True only when the user actually commands opening something (not just mentions it). */
+    fun hasOpenIntent(text: String): Boolean {
+        val lower = text.lowercase()
+        return openVerbs.any { lower.contains(it) }
+    }
+
+    /** Drops app/maps launches the model suggested when the user did not ask to open anything. */
+    fun guardAiAction(userPrompt: String, parsed: ParsedModelOutput): ParsedModelOutput {
+        val action = parsed.action
+        val needsOpenCommand = action is JarvisAction.LaunchApp || action is JarvisAction.OpenMaps
+        return if (needsOpenCommand && !hasOpenIntent(userPrompt)) {
+            parsed.copy(action = null)
+        } else {
+            parsed
+        }
+    }
 
     /**
      * Parses deterministic device commands directly in English, Bengali, or Hindi so offline
@@ -46,8 +71,9 @@ object CommandParser {
         }
 
         // 3. Google Maps
-        if (lower.contains("google maps") || lower.contains("open maps") ||
-            lower.contains("ম্যাপস") || lower.contains("मैप्स") ||
+        if (((lower.contains("google maps") || lower.contains("ম্যাপস") || lower.contains("मैप्स")) &&
+                hasOpenIntent(lower)) ||
+            lower.contains("open maps") ||
             lower.startsWith("navigate to ") || lower.startsWith("directions to ")
         ) {
             val query = trimmed
@@ -115,7 +141,8 @@ object CommandParser {
                 return JarvisAction.CreateNote(title = title, content = body)
             }
         }
-
+        // 7b. Play a song or video
+        MediaCommand.extractQuery(trimmed)?.let { return JarvisAction.PlayMedia(it) }
         // 8. Generic app launch: "Open <AppName>" / "Launch <AppName>"
         val openRegex = Regex("^(?:open|launch|start)\\s+(.+)$", RegexOption.IGNORE_CASE)
         val openMatch = openRegex.find(trimmed)
@@ -164,9 +191,12 @@ object CommandParser {
                 val name = parts.getOrNull(1).orEmpty()
                 if (name.isNotEmpty()) JarvisAction.LaunchApp(name) else null
             }
+                        "PLAY" -> parts.getOrNull(1).orEmpty().takeIf { it.isNotBlank() }?.let { JarvisAction.PlayMedia(it) }
             "BATTERY" -> JarvisAction.BatteryStatus
             "DEVICE" -> JarvisAction.DeviceStatus
-            else -> null
+            else -> parts.firstOrNull()?.uppercase()
+                ?.takeIf { it in JarvisAutomation.KINDS }
+                ?.let { JarvisAction.Automation(it, parts.drop(1)) }
         }
 
         val cleaned = rawResponse.replace(actionTagRegex, "").trim()
