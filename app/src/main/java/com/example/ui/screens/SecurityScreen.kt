@@ -76,7 +76,10 @@ fun SecurityScreen(
     scanning: Boolean,
     onScan: () -> Unit,
     onReadAloud: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    micGranted: Boolean = false,
+    notifGranted: Boolean = true,
+    onOpenAppPermissions: () -> Unit = onOpenSettings
 ) {
     val hud = LocalJarvisHudColors.current
 
@@ -169,6 +172,64 @@ fun SecurityScreen(
                     }
                 }
             }
+        }
+
+        // ---- PROTECT Privacy Dashboard (real permission state, honest status) ----
+        HudPanel(modifier = Modifier.fillMaxWidth(), accentColor = hud.accentSecurity) {
+            Text(
+                "PROTECT — Privacy Dashboard",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = hud.accentSecurity
+            )
+            Text(
+                if (language == AppLanguage.BENGALI) "আপনার অনুমতি ও নিরাপত্তা অবস্থা — যা দেখাচ্ছে সবই আসল সিস্টেম স্ট্যাটাস।"
+                else "Your live permission & security status — everything shown here is real system state.",
+                style = MaterialTheme.typography.bodySmall,
+                color = hud.textMuted
+            )
+            Spacer(Modifier.height(10.dp))
+            ProtectStatusRow(
+                label = if (language == AppLanguage.BENGALI) "মাইক্রোফোন (ভয়েস)" else "Microphone (Voice)",
+                granted = micGranted,
+                grantedText = if (language == AppLanguage.BENGALI) "অনুমোদিত" else "GRANTED",
+                deniedText = if (language == AppLanguage.BENGALI) "অনুমতি নেই" else "NOT GRANTED"
+            )
+            ProtectStatusRow(
+                label = if (language == AppLanguage.BENGALI) "নোটিফিকেশন (রিমাইন্ডার)" else "Notifications (Reminders)",
+                granted = notifGranted,
+                grantedText = if (language == AppLanguage.BENGALI) "অনুমোদিত" else "GRANTED",
+                deniedText = if (language == AppLanguage.BENGALI) "অনুমতি নেই" else "NOT GRANTED"
+            )
+            ProtectStatusRow(
+                label = if (language == AppLanguage.BENGALI) "সিকিউরিটি স্ক্যান" else "Security Scan",
+                granted = report != null,
+                grantedText = if (language == AppLanguage.BENGALI) "সম্পন্ন (${report?.score}/100)" else "DONE (${report?.score}/100)",
+                deniedText = if (language == AppLanguage.BENGALI) "এখনো করা হয়নি" else "NOT RUN YET"
+            )
+            if (report != null) {
+                ProtectStatusRow(
+                    label = if (language == AppLanguage.BENGALI) "সন্দেহজনক আইটেম" else "Suspicious Items",
+                    granted = report.issues.isEmpty(),
+                    grantedText = if (language == AppLanguage.BENGALI) "কিছু পাওয়া যায়নি" else "NONE FOUND",
+                    deniedText = "${report.issues.size} " + (if (language == AppLanguage.BENGALI) "টি পাওয়া গেছে — নিচে দেখুন" else "found — see below")
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onOpenAppPermissions, modifier = Modifier.fillMaxWidth().testTag("protect_open_permissions")) {
+                Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (language == AppLanguage.BENGALI) "সব অ্যাপ পারমিশন দেখুন" else "View All App Permissions")
+            }
+            Text(
+                text = if (language == AppLanguage.BENGALI)
+                    "App Lock এই সংস্করণে নেই — তাই এখানে কাজ করছে বলে দেখানো হচ্ছে না। পারমিশন পরিবর্তন করতে উপরের বাটনে সিস্টেম সেটিংস খুলুন।"
+                else
+                    "App Lock is not included in this version, so it is not shown as working here. Use the button above to change permissions in system settings.",
+                style = MaterialTheme.typography.labelSmall,
+                color = hud.textMuted,
+                modifier = Modifier.padding(top = 6.dp)
+            )
         }
 
         // ---- Findings
@@ -438,5 +499,32 @@ private fun PasswordCheck(strings: AgentStrings, language: AppLanguage) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ProtectStatusRow(
+    label: String,
+    granted: Boolean,
+    grantedText: String,
+    deniedText: String
+) {
+    val hud = LocalJarvisHudColors.current
+    val color = if (granted) hud.statusNominal else hud.statusWarning
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(
+            text = if (granted) grantedText else deniedText,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = androidx.compose.ui.graphics.Color(0xFF02060E),
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(color)
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        )
     }
 }

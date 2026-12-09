@@ -32,11 +32,17 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.FlashlightOff
+import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.BrightnessHigh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,10 +75,18 @@ fun AppsSystemsScreen(
     onOpenMaps: (String) -> Unit,
     onLaunchApp: (InstalledAppInfo) -> Unit,
     onRefreshApps: () -> Unit,
+    torchOn: Boolean = false,
+    volumePercent: Int = 50,
+    brightnessPercent: Int = 50,
+    onToggleTorch: () -> Unit = {},
+    onSetVolume: (Int) -> Unit = {},
+    onSetBrightness: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var appFilter by remember { mutableStateOf("") }
     var mapsQuery by remember { mutableStateOf("") }
+    var volumeSlider by remember(volumePercent) { mutableStateOf(volumePercent.toFloat()) }
+    var brightnessSlider by remember(brightnessPercent) { mutableStateOf(brightnessPercent.toFloat()) }
     val hudColors = LocalJarvisHudColors.current
     val glow = hudColors.glowPrimary
 
@@ -95,6 +109,64 @@ fun AppsSystemsScreen(
             contentPadding = PaddingValues(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Phone Automation (real device controls: torch, volume, brightness)
+            item {
+                HudPanel(modifier = Modifier.fillMaxWidth(), accentColor = hudColors.accentSystems) {
+                    Text(
+                        text = "Phone Automation",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = hudColors.accentSystems
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Real device controls. Brightness asks for system permission only if Android requires it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(
+                                imageVector = if (torchOn) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
+                                contentDescription = "Flashlight",
+                                tint = glow
+                            )
+                            Text("Flashlight", style = MaterialTheme.typography.titleMedium)
+                        }
+                        OutlinedButton(onClick = onToggleTorch, modifier = Modifier.testTag("automation_torch")) {
+                            Text(if (torchOn) "ON" else "OFF")
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.VolumeUp, contentDescription = "Volume", tint = glow)
+                        Text("Volume ${volumePercent}%", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Slider(
+                        value = volumeSlider,
+                        onValueChange = { volumeSlider = it },
+                        onValueChangeFinished = { onSetVolume(volumeSlider.toInt()) },
+                        valueRange = 0f..100f,
+                        modifier = Modifier.testTag("automation_volume")
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.BrightnessHigh, contentDescription = "Brightness", tint = glow)
+                        Text("Brightness ${brightnessPercent}%", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Slider(
+                        value = brightnessSlider,
+                        onValueChange = { brightnessSlider = it },
+                        onValueChangeFinished = { onSetBrightness(brightnessSlider.toInt()) },
+                        valueRange = 1f..100f,
+                        modifier = Modifier.testTag("automation_brightness")
+                    )
+                }
+            }
+
             // Direct Hardware Directives
             item {
                 HudPanel(modifier = Modifier.fillMaxWidth()) {

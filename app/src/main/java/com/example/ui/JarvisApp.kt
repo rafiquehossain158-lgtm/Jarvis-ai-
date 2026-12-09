@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Checklist
@@ -71,25 +73,49 @@ import com.example.ui.screens.AppsSystemsScreen
 import com.example.ui.screens.CoreChatScreen
 import com.example.ui.screens.SettingsPrivacyScreen
 import com.example.ui.screens.WorkspaceScreen
+import com.example.ui.screens.HomeDashboardScreen
+import com.example.ui.screens.VoiceAssistantScreen
+import com.example.ui.screens.ImageCreatorScreen
+import com.example.ui.screens.VideoCreatorScreen
+import com.example.ui.screens.SkillsCenterScreen
+import com.example.ui.screens.SkillDetailScreen
+import com.example.ui.screens.CodingStudioScreen
+import com.example.ui.screens.FileManagerScreen
+import com.example.skills.skillById
+import com.example.skills.SkillKind
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import com.example.ui.theme.JarvisAiTheme
 import com.example.ui.theme.LocalJarvisHudColors
 import com.example.viewmodel.JarvisViewModel
 import kotlinx.coroutines.launch
 
 object JarvisRoutes {
+    const val HOME = "home"
     const val CORE = "core"
     const val AGENT = "agent"
     const val SECURITY = "security"
     const val WORKSPACE = "workspace"
     const val SYSTEMS = "systems"
     const val CONFIG = "config"
+    const val VOICE = "voice"
+    const val IMAGE = "image"
+    const val VIDEO = "video"
+    const val SKILLS = "skills"
+    const val SKILL_DETAIL = "skill/{skillId}"
+    const val CODING = "coding"
+    const val FILES = "files"
 }
 
 private data class NavDestinationItem(
     val route: String,
     val label: String,
     val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
+    val unselectedIcon: ImageVector,
+    val accent: androidx.compose.ui.graphics.Color
 )
 
 @Composable
@@ -114,6 +140,19 @@ fun JarvisApp(viewModel: JarvisViewModel) {
     val browserState by viewModel.browserState.collectAsStateWithLifecycle()
     val securityReport by viewModel.securityReport.collectAsStateWithLifecycle()
     val securityScanning by viewModel.securityScanning.collectAsStateWithLifecycle()
+    val voiceHistory by viewModel.voiceHistory.collectAsStateWithLifecycle()
+    val imageBusy by viewModel.imageBusy.collectAsStateWithLifecycle()
+    val generatedImageUri by viewModel.generatedImageUri.collectAsStateWithLifecycle()
+    val imageError by viewModel.imageError.collectAsStateWithLifecycle()
+    val imageHistory by viewModel.imageHistory.collectAsStateWithLifecycle()
+    val videoBusy by viewModel.videoBusy.collectAsStateWithLifecycle()
+    val videoProgress by viewModel.videoProgress.collectAsStateWithLifecycle()
+    val generatedVideoUri by viewModel.generatedVideoUri.collectAsStateWithLifecycle()
+    val videoError by viewModel.videoError.collectAsStateWithLifecycle()
+    val torchOn by viewModel.torchOn.collectAsStateWithLifecycle()
+    val volumePercent by viewModel.volumePercent.collectAsStateWithLifecycle()
+    val brightnessPercent by viewModel.brightnessPercent.collectAsStateWithLifecycle()
+    val deviceFiles by viewModel.deviceFiles.collectAsStateWithLifecycle()
 
     val strings = remember(settings.language) { StringsCatalog.get(settings.language) }
     val agentStrings = remember(settings.language) { AgentText.get(settings.language) }
@@ -157,14 +196,20 @@ fun JarvisApp(viewModel: JarvisViewModel) {
         val hudColors = LocalJarvisHudColors.current
         val glow = hudColors.glowPrimary
 
-        val destinations = remember(strings, agentStrings) {
+        val homeLabel = when (settings.language) {
+            AppLanguage.BENGALI -> "হোম"
+            AppLanguage.HINDI -> "होम"
+            AppLanguage.ENGLISH -> "Home"
+        }
+        val destinations = remember(strings, agentStrings, settings.language, hudColors) {
             listOf(
-                NavDestinationItem(JarvisRoutes.CORE, strings.navCore, Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
-                NavDestinationItem(JarvisRoutes.AGENT, agentStrings.navAgent, Icons.Filled.SmartToy, Icons.Outlined.SmartToy),
-                NavDestinationItem(JarvisRoutes.SECURITY, agentStrings.navSecurity, Icons.Filled.Shield, Icons.Outlined.Shield),
-                NavDestinationItem(JarvisRoutes.WORKSPACE, strings.navTasks, Icons.Filled.Checklist, Icons.Outlined.Checklist),
-                NavDestinationItem(JarvisRoutes.SYSTEMS, strings.navSystems, Icons.Filled.Apps, Icons.Outlined.Apps),
-                NavDestinationItem(JarvisRoutes.CONFIG, strings.navConfig, Icons.Filled.Settings, Icons.Outlined.Settings)
+                NavDestinationItem(JarvisRoutes.HOME, homeLabel, Icons.Filled.Home, Icons.Outlined.Home, hudColors.accentCore),
+                NavDestinationItem(JarvisRoutes.CORE, strings.navCore, Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, hudColors.accentCore),
+                NavDestinationItem(JarvisRoutes.AGENT, agentStrings.navAgent, Icons.Filled.SmartToy, Icons.Outlined.SmartToy, hudColors.accentAgent),
+                NavDestinationItem(JarvisRoutes.SECURITY, agentStrings.navSecurity, Icons.Filled.Shield, Icons.Outlined.Shield, hudColors.accentSecurity),
+                NavDestinationItem(JarvisRoutes.WORKSPACE, strings.navTasks, Icons.Filled.Checklist, Icons.Outlined.Checklist, hudColors.accentTasks),
+                NavDestinationItem(JarvisRoutes.SYSTEMS, strings.navSystems, Icons.Filled.Apps, Icons.Outlined.Apps, hudColors.accentSystems),
+                NavDestinationItem(JarvisRoutes.CONFIG, strings.navConfig, Icons.Filled.Settings, Icons.Outlined.Settings, hudColors.accentConfig)
             )
         }
 
@@ -259,8 +304,8 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                                     alwaysShowLabel = false,
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                        selectedTextColor = glow,
-                                        indicatorColor = glow,
+                                        selectedTextColor = item.accent,
+                                        indicatorColor = item.accent,
                                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     ),
@@ -297,8 +342,8 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                                     label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
                                     colors = NavigationRailItemDefaults.colors(
                                         selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                        selectedTextColor = glow,
-                                        indicatorColor = glow,
+                                        selectedTextColor = item.accent,
+                                        indicatorColor = item.accent,
                                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     ),
@@ -320,8 +365,156 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                         Box(modifier = Modifier.weight(1f)) {
                             NavHost(
                                 navController = navController,
-                                startDestination = JarvisRoutes.CORE
+                                startDestination = JarvisRoutes.HOME,
+                                enterTransition = {
+                                    fadeIn(animationSpec = tween(300)) +
+                                        slideInVertically(animationSpec = tween(300)) { it / 12 }
+                                },
+                                exitTransition = {
+                                    fadeOut(animationSpec = tween(220)) +
+                                        slideOutVertically(animationSpec = tween(220)) { -it / 12 }
+                                },
+                                popEnterTransition = {
+                                    fadeIn(animationSpec = tween(300)) +
+                                        slideInVertically(animationSpec = tween(300)) { it / 12 }
+                                },
+                                popExitTransition = {
+                                    fadeOut(animationSpec = tween(220)) +
+                                        slideOutVertically(animationSpec = tween(220)) { -it / 12 }
+                                }
                             ) {
+
+                                composable(JarvisRoutes.HOME) {
+                                    HomeDashboardScreen(
+                                        strings = strings,
+                                        language = settings.language,
+                                        isListening = isListening,
+                                        isSpeaking = isSpeaking,
+                                        rmsLevel = rmsLevel,
+                                        onNavigate = navigateTo,
+                                        onMicClick = handleMicClick
+                                    )
+                                }
+
+                                composable(JarvisRoutes.VOICE) {
+                                    VoiceAssistantScreen(
+                                        strings = strings,
+                                        settings = settings,
+                                        isListening = isListening,
+                                        isSpeaking = isSpeaking,
+                                        partialTranscript = partialTranscript,
+                                        voiceHistory = voiceHistory,
+                                        micGranted = permissionStatus.microphoneGranted,
+                                        onToggleMic = handleMicClick,
+                                        onSetContinuousListening = { enabled ->
+                                            if (enabled && !permissionStatus.microphoneGranted) {
+                                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            }
+                                            viewModel.setContinuousListening(enabled)
+                                        },
+                                        onSetAutoSpeak = viewModel::setAutoSpeak,
+                                        onSetSpeechRate = viewModel::setSpeechRate,
+                                        onSetVoicePitch = viewModel::setVoicePitch,
+                                        onSelectLanguage = viewModel::setLanguage,
+                                        onTestVoice = viewModel::testVoice,
+                                        onRequestMicPermission = {
+                                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    )
+                                }
+
+                                composable(JarvisRoutes.IMAGE) {
+                                    LaunchedEffect(Unit) { viewModel.refreshImageHistory() }
+                                    ImageCreatorScreen(
+                                        settings = settings,
+                                        language = settings.language,
+                                        busy = imageBusy,
+                                        resultUri = generatedImageUri,
+                                        error = imageError,
+                                        historyUris = imageHistory,
+                                        onGenerate = { promptText, style, ratio, img2img, src ->
+                                            viewModel.generateImage(promptText, style, ratio, img2img, src)
+                                        },
+                                        onSaveConfig = viewModel::setImageConfig,
+                                        onClearError = viewModel::clearImageError,
+                                        onDismissResult = viewModel::clearGeneratedImage
+                                    )
+                                }
+
+                                composable(JarvisRoutes.VIDEO) {
+                                    VideoCreatorScreen(
+                                        settings = settings,
+                                        language = settings.language,
+                                        busy = videoBusy,
+                                        progress = videoProgress,
+                                        resultUri = generatedVideoUri,
+                                        error = videoError,
+                                        onGenerate = { promptText, ratio, dur, imgUrl ->
+                                            viewModel.generateVideo(promptText, ratio, dur, imgUrl)
+                                        },
+                                        onSaveConfig = viewModel::setVideoConfig,
+                                        onClearError = viewModel::clearVideoError
+                                    )
+                                }
+
+                                composable(JarvisRoutes.SKILLS) {
+                                    SkillsCenterScreen(
+                                        language = settings.language,
+                                        onOpenSkill = { skill ->
+                                            when (skill.kind) {
+                                                SkillKind.IMAGE -> navigateTo(JarvisRoutes.IMAGE)
+                                                SkillKind.VIDEO -> navigateTo(JarvisRoutes.VIDEO)
+                                                SkillKind.VOICE -> navigateTo(JarvisRoutes.VOICE)
+                                                SkillKind.FILES -> navigateTo(JarvisRoutes.FILES)
+                                                SkillKind.CODING -> navigateTo(JarvisRoutes.CODING)
+                                                SkillKind.PROMPT -> navigateTo("skill/${skill.id}")
+                                            }
+                                        }
+                                    )
+                                }
+
+                                composable(JarvisRoutes.SKILL_DETAIL) { entry ->
+                                    val skillId = entry.arguments?.getString("skillId").orEmpty()
+                                    val skill = skillById(skillId)
+                                    if (skill != null) {
+                                        SkillDetailScreen(
+                                            skill = skill,
+                                            language = settings.language,
+                                            messages = messages,
+                                            aiUiState = aiUiState,
+                                            onSendPrompt = viewModel::sendMessage,
+                                            onOpenRoute = navigateTo
+                                        )
+                                    }
+                                }
+
+                                composable(JarvisRoutes.CODING) {
+                                    CodingStudioScreen(
+                                        language = settings.language,
+                                        messages = messages,
+                                        aiUiState = aiUiState,
+                                        onSendPrompt = viewModel::sendMessage,
+                                        onExportCode = viewModel::exportCodeAsFile,
+                                        onCopiedNotice = { notice ->
+                                            scope.launch { snackbarHostState.showSnackbar(notice) }
+                                        }
+                                    )
+                                }
+
+                                composable(JarvisRoutes.FILES) {
+                                    FileManagerScreen(
+                                        language = settings.language,
+                                        files = deviceFiles,
+                                        latestAssistant = messages.lastOrNull { it.role == "jarvis" }?.content.orEmpty(),
+                                        aiBusy = aiUiState is com.example.viewmodel.AiUiState.Thinking ||
+                                            aiUiState is com.example.viewmodel.AiUiState.Streaming,
+                                        onRefresh = viewModel::refreshDeviceFiles,
+                                        onOpenFile = viewModel::openDeviceFile,
+                                        onShareFile = viewModel::shareDeviceFile,
+                                        onSummarizeFile = viewModel::summarizeDeviceFile
+                                    )
+                                }
+
                                 composable(JarvisRoutes.CORE) {
                                     CoreChatScreen(
                                         strings = strings,
@@ -375,7 +568,10 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                                         scanning = securityScanning,
                                         onScan = { viewModel.runSecurityScan() },
                                         onReadAloud = viewModel::speakSecuritySummary,
-                                        onOpenSettings = viewModel::openSettings
+                                        onOpenSettings = viewModel::openSettings,
+                                        micGranted = permissionStatus.microphoneGranted,
+                                        notifGranted = permissionStatus.notificationsGranted,
+                                        onOpenAppPermissions = viewModel::openAppPermissionsSettings
                                     )
                                 }
 
@@ -414,7 +610,13 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                                         onOpenWifi = viewModel::openWifiSettings,
                                         onOpenMaps = viewModel::openMaps,
                                         onLaunchApp = viewModel::launchInstalledApp,
-                                        onRefreshApps = viewModel::refreshInstalledApps
+                                        onRefreshApps = viewModel::refreshInstalledApps,
+                                        torchOn = torchOn,
+                                        volumePercent = volumePercent,
+                                        brightnessPercent = brightnessPercent,
+                                        onToggleTorch = viewModel::toggleTorch,
+                                        onSetVolume = viewModel::setVolumePercent,
+                                        onSetBrightness = viewModel::setBrightnessPercent
                                     )
                                 }
 

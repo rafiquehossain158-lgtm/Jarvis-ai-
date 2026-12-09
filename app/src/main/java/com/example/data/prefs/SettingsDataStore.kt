@@ -73,7 +73,17 @@ data class JarvisSettings(
     /** When true, Jarvis listens continuously and answers direct speech (no "Hey Jarvis" needed). */
     val continuousListening: Boolean = true,
     val elevenLabsApiKey: String = "",
-    val elevenLabsVoiceId: String = ""
+    val elevenLabsVoiceId: String = "",
+    // Image generation provider (apiKey kept only in local DataStore, never in code/repo)
+    val imageProvider: String = "pollinations",
+    val imageApiKey: String = "",
+    val imageBaseUrl: String = "https://api.openai.com/v1",
+    val imageModel: String = "gpt-image-1",
+    // Video generation provider (apiKey kept only in local DataStore)
+    val videoProvider: String = "runway",
+    val videoApiKey: String = "",
+    val videoBaseUrl: String = "https://api.runwayml.com",
+    val videoModel: String = "gen4_turbo"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -91,6 +101,14 @@ class SettingsRepository(private val context: Context) {
         val CONTINUOUS_LISTENING = booleanPreferencesKey("continuous_listening")
         val ELEVEN_API_KEY = stringPreferencesKey("eleven_labs_api_key")
         val ELEVEN_VOICE_ID = stringPreferencesKey("eleven_labs_voice_id")
+        val IMAGE_PROVIDER = stringPreferencesKey("image_provider")
+        val IMAGE_API_KEY = stringPreferencesKey("image_api_key")
+        val IMAGE_BASE_URL = stringPreferencesKey("image_base_url")
+        val IMAGE_MODEL = stringPreferencesKey("image_model")
+        val VIDEO_PROVIDER = stringPreferencesKey("video_provider")
+        val VIDEO_API_KEY = stringPreferencesKey("video_api_key")
+        val VIDEO_BASE_URL = stringPreferencesKey("video_base_url")
+        val VIDEO_MODEL = stringPreferencesKey("video_model")
     }
 
     val settingsFlow: Flow<JarvisSettings> = context.jarvisDataStore.data.map { prefs ->
@@ -106,7 +124,15 @@ class SettingsRepository(private val context: Context) {
             highIntensityAnimations = prefs[Keys.HIGH_INTENSITY_ANIMATIONS] ?: true,
             continuousListening = prefs[Keys.CONTINUOUS_LISTENING] ?: true,
             elevenLabsApiKey = prefs[Keys.ELEVEN_API_KEY] ?: "",
-            elevenLabsVoiceId = prefs[Keys.ELEVEN_VOICE_ID] ?: ""
+            elevenLabsVoiceId = prefs[Keys.ELEVEN_VOICE_ID] ?: "",
+            imageProvider = prefs[Keys.IMAGE_PROVIDER] ?: "pollinations",
+            imageApiKey = prefs[Keys.IMAGE_API_KEY] ?: "",
+            imageBaseUrl = prefs[Keys.IMAGE_BASE_URL] ?: "https://api.openai.com/v1",
+            imageModel = prefs[Keys.IMAGE_MODEL] ?: "gpt-image-1",
+            videoProvider = prefs[Keys.VIDEO_PROVIDER] ?: "runway",
+            videoApiKey = prefs[Keys.VIDEO_API_KEY] ?: "",
+            videoBaseUrl = prefs[Keys.VIDEO_BASE_URL] ?: "https://api.runwayml.com",
+            videoModel = prefs[Keys.VIDEO_MODEL] ?: "gen4_turbo"
         )
     }
 
@@ -156,5 +182,23 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setElevenLabsVoiceId(id: String) {
         context.jarvisDataStore.edit { it[Keys.ELEVEN_VOICE_ID] = id.trim() }
+    }
+
+    suspend fun setImageConfig(provider: String, apiKey: String, baseUrl: String, model: String) {
+        context.jarvisDataStore.edit {
+            it[Keys.IMAGE_PROVIDER] = provider.trim()
+            it[Keys.IMAGE_API_KEY] = apiKey.trim()
+            it[Keys.IMAGE_BASE_URL] = baseUrl.trim().trimEnd('/')
+            it[Keys.IMAGE_MODEL] = model.trim()
+        }
+    }
+
+    suspend fun setVideoConfig(provider: String, apiKey: String, baseUrl: String, model: String) {
+        context.jarvisDataStore.edit {
+            it[Keys.VIDEO_PROVIDER] = provider.trim()
+            it[Keys.VIDEO_API_KEY] = apiKey.trim()
+            it[Keys.VIDEO_BASE_URL] = baseUrl.trim().trimEnd('/')
+            it[Keys.VIDEO_MODEL] = model.trim()
+        }
     }
 }

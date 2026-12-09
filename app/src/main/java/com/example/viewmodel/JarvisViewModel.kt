@@ -49,9 +49,15 @@ import com.example.device.DeviceTelemetry
 import com.example.device.DeviceTelemetryManager
 import com.example.device.InstalledAppInfo
 import com.example.device.LaunchResult
+import com.example.device.DeviceFileItem
+import com.example.device.DeviceFiles
+import com.example.device.PhoneAutomation
 import com.example.device.ReminderScheduler
 import com.example.device.VoiceEngine
 import com.example.device.WakeWordService
+import com.example.ai.OpenAiImageProvider
+import com.example.ai.PollinationsImageProvider
+import com.example.ai.RunwayVideoProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -145,6 +151,38 @@ class JarvisViewModel(
     private val jarvisMemory = JarvisMemory(appContext)
     private var lastPromptText = ""
     private var lastPromptAtMs = 0L
+
+    // ---- Voice Assistant / Media / Automation / Files state (Next-Gen, additive) ----
+    private val _voiceHistory = MutableStateFlow<List<String>>(emptyList())
+    val voiceHistory: StateFlow<List<String>> = _voiceHistory.asStateFlow()
+
+    private val _imageBusy = MutableStateFlow(false)
+    val imageBusy: StateFlow<Boolean> = _imageBusy.asStateFlow()
+    private val _generatedImageUri = MutableStateFlow<String?>(null)
+    val generatedImageUri: StateFlow<String?> = _generatedImageUri.asStateFlow()
+    private val _imageError = MutableStateFlow<String?>(null)
+    val imageError: StateFlow<String?> = _imageError.asStateFlow()
+    private val _imageHistory = MutableStateFlow<List<String>>(emptyList())
+    val imageHistory: StateFlow<List<String>> = _imageHistory.asStateFlow()
+
+    private val _videoBusy = MutableStateFlow(false)
+    val videoBusy: StateFlow<Boolean> = _videoBusy.asStateFlow()
+    private val _videoProgress = MutableStateFlow(0)
+    val videoProgress: StateFlow<Int> = _videoProgress.asStateFlow()
+    private val _generatedVideoUri = MutableStateFlow<String?>(null)
+    val generatedVideoUri: StateFlow<String?> = _generatedVideoUri.asStateFlow()
+    private val _videoError = MutableStateFlow<String?>(null)
+    val videoError: StateFlow<String?> = _videoError.asStateFlow()
+
+    private val _torchOn = MutableStateFlow(false)
+    val torchOn: StateFlow<Boolean> = _torchOn.asStateFlow()
+    private val _volumePercent = MutableStateFlow(PhoneAutomation.mediaVolumePercent(appContext))
+    val volumePercent: StateFlow<Int> = _volumePercent.asStateFlow()
+    private val _brightnessPercent = MutableStateFlow(PhoneAutomation.brightnessPercent(appContext))
+    val brightnessPercent: StateFlow<Int> = _brightnessPercent.asStateFlow()
+
+    private val _deviceFiles = MutableStateFlow<List<DeviceFileItem>>(emptyList())
+    val deviceFiles: StateFlow<List<DeviceFileItem>> = _deviceFiles.asStateFlow()
 
     // ---------------------------------------------------------------------------------------
     // AI Agent, in-app browser and Security Assistant
@@ -765,7 +803,218 @@ class JarvisViewModel(
 
     private fun sendVoiceMessage(transcript: String) {
         voiceOriginPending = true
+        val clean = transcript.trim()
+        if (clean.isNotBlank()) {
+            _voiceHistory.value = (listOf(clean) + _voiceHistory.value).take(30)
+        }
         sendMessage(transcript)
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Next-Gen: Image / Video providers, Phone Automation, Files, Coding export
+    // ---------------------------------------------------------------------------------------
+
+    fun setImageConfig(provider: String, apiKey: String, baseUrl: String, model: String) {
+        viewModelScope.launch { settingsRepository.setImageConfig(provider, apiKey, baseUrl, model) }
+    }
+
+    fun setVideoConfig(provider: String, apiKey: String, baseUrl: String, model: String) {
+        viewModelScope.launch { settingsRepository.setVideoConfig(provider, apiKey, baseUrl, model) }
+    }
+
+    fun clearImageError() { _imageError.value = null }
+    fun clearGeneratedImage() { _generatedImageUri.value = null }
+    fun clearVideoError() { _videoError.value = null }
+
+    private fun imageDims(ratio: String): Pair<Int, Int> = when (ratio) {
+        "16:9" -> 1280 to 720
+        "9:16" -> 720 to 1280
+        "4:3" -> 1152 to 864
+        else -> 1024 to 1024
+    }
+
+    fun generateImage(
+        prompt: String,
+        style: String,
+        ratio: String,
+        imageToImage: Boolean = false,
+        sourceImageUri: String? = null
+    ) {
+        if (prompt.isBlank() && !imageToImage) {
+            _imageError.value = "Please describe the image first."
+            return
+        }
+        if (_imageBusy.value) return
+        val s = settings.value
+        if (s.localOnlyPrivacyMode) {
+            _imageError.value = "Local-Only Privacy Shield is ON, so cloud image generation is blocked. Turn it off in Settings to use Image Creator."
+            return
+        }
+        _imageBusy.value = true
+        _imageError.value = null
+        viewModelScope.launch {
+            try {
+                val styledPrompt = (prompt.trim() + " " + styleSuffix(style)).trim()
+                val (w, h) = imageDims(ratio)
+                val bytes: ByteArray = withContext(Dispatchers.IO) {
+                    if (imageToImage) {
+                        val src = sourceImageUri
+                        if (src.isNullOrBlank()) throw IllegalStateException("Pick a source image first for Image-to-Image.")
+                        if (s.imageProvider != "openai") {
+                            throw IllegalStateException("API_REQUIRED: Image-to-Image needs the OpenAI-compatible provider with an API key. Pollinations only supports text-to-image.")
+                        }
+                        val imgBytes = appContext.contentResolver.openInputStream(
+                            android.net.Uri.parse(src)
+                        )?.use { it.readBytes() } ?: throw IllegalStateException("Could not read the source image.")
+                        OpenAiImageProvider(s.imageBaseUrl, s.imageApiKey, s.imageModel)
+                            .edit(styledPrompt, imgBytes, "source.jpg")
+                    } else if (s.imageProvider == "openai") {
+                        OpenAiImageProvider(s.imageBaseUrl, s.imageApiKey, s.imageModel)
+                            .generate(styledPrompt, w, h)
+                    } else {
+                        PollinationsImageProvider.generate(styledPrompt, w, h)
+                    }
+                }
+                val fileName = "jarvis_" + System.currentTimeMillis() + ".jpg"
+                val uri = withContext(Dispatchers.IO) { DeviceFiles.saveImageBytes(appContext, bytes, fileName) }
+                _generatedImageUri.value = uri
+                refreshImageHistory()
+                _events.tryEmit("Image saved to Pictures/Jarvis.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Image generation failed", e)
+                _imageError.value = (e.message ?: "Image generation failed.").take(350)
+            } finally {
+                _imageBusy.value = false
+            }
+        }
+    }
+
+    private fun styleSuffix(style: String): String = when (style.lowercase()) {
+        "anime" -> ", anime style, vibrant, detailed"
+        "digital art" -> ", digital painting, highly detailed"
+        "cinematic" -> ", cinematic lighting, photorealistic, dramatic"
+        "3d" -> ", 3d render, octane style, studio lighting"
+        "sketch" -> ", pencil sketch, monochrome, hand drawn"
+        "photo" -> ", photorealistic photograph, natural light, ultra detailed"
+        else -> ""
+    }
+
+    fun refreshImageHistory() {
+        viewModelScope.launch {
+            _imageHistory.value = withContext(Dispatchers.IO) { DeviceFiles.listImageHistory(appContext) }
+        }
+    }
+
+    fun generateVideo(prompt: String, ratio: String, durationSec: Int, imageUrl: String?) {
+        if (_videoBusy.value) return
+        val s = settings.value
+        if (s.localOnlyPrivacyMode) {
+            _videoError.value = "Local-Only Privacy Shield is ON, so cloud video generation is blocked. Turn it off in Settings to use Video Creator."
+            return
+        }
+        if (s.videoApiKey.isBlank()) {
+            _videoError.value = "API_REQUIRED: Add your Video Provider API key in Provider Configuration below, then try again. No video is created without a provider."
+            return
+        }
+        if (prompt.isBlank() && imageUrl.isNullOrBlank()) {
+            _videoError.value = "Please describe the video first."
+            return
+        }
+        _videoBusy.value = true
+        _videoProgress.value = 0
+        _videoError.value = null
+        viewModelScope.launch {
+            try {
+                val provider = RunwayVideoProvider(s.videoBaseUrl, s.videoApiKey, s.videoModel)
+                val bytes = withContext(Dispatchers.IO) {
+                    provider.generateTextToVideo(
+                        prompt = prompt.trim(),
+                        ratio = if (ratio == "16:9") "1280:720" else if (ratio == "9:16") "720:1280" else "1280:720",
+                        durationSec = durationSec,
+                        imageUrl = imageUrl,
+                        onProgress = { _videoProgress.value = it }
+                    )
+                }
+                val fileName = "jarvis_video_" + System.currentTimeMillis() + ".mp4"
+                val uri = withContext(Dispatchers.IO) { DeviceFiles.saveVideoBytes(appContext, bytes, fileName) }
+                _generatedVideoUri.value = uri
+                _events.tryEmit("Video saved to Movies/Jarvis.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Video generation failed", e)
+                _videoError.value = (e.message ?: "Video generation failed.").take(350)
+            } finally {
+                _videoBusy.value = false
+            }
+        }
+    }
+
+    fun toggleTorch() {
+        val next = !_torchOn.value
+        if (PhoneAutomation.setTorch(appContext, next)) {
+            _torchOn.value = next
+            _events.tryEmit(if (next) "Flashlight on." else "Flashlight off.")
+        } else {
+            _events.tryEmit("Flashlight is not available on this device.")
+        }
+    }
+
+    fun setVolumePercent(percent: Int) {
+        PhoneAutomation.setMediaVolumePercent(appContext, percent)
+        _volumePercent.value = PhoneAutomation.mediaVolumePercent(appContext)
+    }
+
+    fun setBrightnessPercent(percent: Int) {
+        if (PhoneAutomation.setBrightnessPercent(appContext, percent)) {
+            _brightnessPercent.value = PhoneAutomation.brightnessPercent(appContext)
+        } else {
+            PhoneAutomation.openBrightnessPermissionSettings(appContext)
+            _events.tryEmit("Allow 'Modify system settings' for Jarvis, then move the brightness slider again.")
+        }
+    }
+
+    fun refreshDeviceFiles() {
+        viewModelScope.launch {
+            _deviceFiles.value = withContext(Dispatchers.IO) { DeviceFiles.listJarvisFiles(appContext) }
+        }
+    }
+
+    fun openDeviceFile(item: DeviceFileItem) = DeviceFiles.openFile(appContext, item)
+    fun shareDeviceFile(item: DeviceFileItem) = DeviceFiles.shareFile(appContext, item)
+
+    /** Reads a text file and asks Jarvis AI (existing chat pipeline) to summarize it. */
+    fun summarizeDeviceFile(item: DeviceFileItem) {
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching { DeviceFiles.readTextPreview(appContext, item.uriString) }.getOrDefault("")
+            }
+            if (text.isBlank()) {
+                _events.tryEmit("Could not read text from ${item.name}. PDFs/images open in their viewer instead.")
+                return@launch
+            }
+            sendVoiceMessage(
+                "Summarize this document clearly in simple language (key points, then a 2-line conclusion). File: ${item.name}\n\n$text"
+            )
+        }
+    }
+
+    /** Exports coding-studio output as a real file (Download/Jarvis) via existing SAVE_FILE automation. */
+    fun exportCodeAsFile(fileName: String, code: String) {
+        if (code.isBlank()) {
+            _events.tryEmit("Nothing to export yet — generate some code first.")
+            return
+        }
+        viewModelScope.launch {
+            val result = JarvisAutomation.execute(
+                appContext, jarvisMemory,
+                JarvisAction.Automation("SAVE_FILE", listOf(fileName)),
+                code, settings.value.language
+            )
+            _events.tryEmit(result.reply)
+        }
     }
 
     private suspend fun postJarvis(
