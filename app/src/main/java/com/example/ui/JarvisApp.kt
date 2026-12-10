@@ -76,6 +76,7 @@ import com.example.ui.screens.WorkspaceScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.VoiceAssistantScreen
 import com.example.ui.screens.ImageCreatorScreen
+import com.example.imageedit.ImageEditScreen
 import com.example.ui.screens.VideoCreatorScreen
 import com.example.ui.screens.SkillsCenterScreen
 import com.example.ui.screens.SkillDetailScreen
@@ -103,6 +104,7 @@ object JarvisRoutes {
     const val CONFIG = "config"
     const val VOICE = "voice"
     const val IMAGE = "image"
+    const val IMAGE_EDIT = "image_edit"
     const val VIDEO = "video"
     const val SKILLS = "skills"
     const val SKILL_DETAIL = "skill/{skillId}"
@@ -437,7 +439,21 @@ fun JarvisApp(viewModel: JarvisViewModel) {
                                         },
                                         onSaveConfig = viewModel::setImageConfig,
                                         onClearError = viewModel::clearImageError,
-                                        onDismissResult = viewModel::clearGeneratedImage
+                                        onDismissResult = viewModel::clearGeneratedImage,
+                                        onOpenEditor = { navigateTo(JarvisRoutes.IMAGE_EDIT) }
+                                    )
+                                }
+
+                                composable(JarvisRoutes.IMAGE_EDIT) {
+                                    ImageEditScreen(
+                                        settings = settings,
+                                        language = settings.language,
+                                        onSaveOpenAiConfig = { apiKey, baseUrl, model ->
+                                            viewModel.setImageConfig("openai", apiKey, baseUrl, model)
+                                        },
+                                        onNotice = { notice ->
+                                            scope.launch { snackbarHostState.showSnackbar(notice) }
+                                        }
                                     )
                                 }
 

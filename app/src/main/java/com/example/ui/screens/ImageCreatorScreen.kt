@@ -89,7 +89,9 @@ fun ImageCreatorScreen(
     onSaveConfig: (provider: String, apiKey: String, baseUrl: String, model: String) -> Unit,
     onClearError: () -> Unit,
     onDismissResult: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Additive: opens the dedicated AI Image Editor module. Null-safe/defaulted so existing callers are unaffected. */
+    onOpenEditor: (() -> Unit)? = null
 ) {
     val hud = LocalJarvisHudColors.current
     val accent = hud.accentAgent
@@ -146,6 +148,15 @@ fun ImageCreatorScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     JarvisAccentChip(if (bn) "Text → Image" else "Text-to-Image", !modeImageToImage, accent, { modeImageToImage = false }, Modifier.weight(1f))
                     JarvisAccentChip(if (bn) "Image → Image" else "Image-to-Image", modeImageToImage, accent, { modeImageToImage = true }, Modifier.weight(1f))
+                }
+                if (onOpenEditor != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onOpenEditor,
+                        modifier = Modifier.fillMaxWidth().testTag("image_open_editor")
+                    ) {
+                        Text(if (bn) "🪄 সম্পূর্ণ AI Image Editor খুলুন (Gallery/Camera + Before/After)" else "🪄 Open Full AI Image Editor (Gallery/Camera + Before/After)")
+                    }
                 }
                 if (modeImageToImage) {
                     Spacer(modifier = Modifier.height(8.dp))

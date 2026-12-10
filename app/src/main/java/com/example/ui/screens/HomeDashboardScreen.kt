@@ -176,6 +176,17 @@ fun HomeDashboardScreen(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
 
+                // AI Image Editor (new module — existing Image Creator above is untouched)
+                JarvisWideAction(
+                    title = if (bn) "AI ছবি এডিটর" else "AI Image Editor",
+                    subtitle = if (bn) "Gallery/Camera ছবি এডিট · Before/After" else "Edit Gallery/Camera photos · Before/After",
+                    accent = hud.accentAgent,
+                    icon = Icons.Filled.AutoFixHigh,
+                    onClick = { onNavigate("image_edit") },
+                    testTag = "dash_image_edit"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
                 // Row 3: Skills + Automation
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     JarvisGridButton(
