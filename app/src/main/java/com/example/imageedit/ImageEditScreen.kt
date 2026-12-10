@@ -488,7 +488,7 @@ fun ImageEditScreen(
             }
 
             // ---------- 4. Edit button + state ----------
-            val working = state is UiState.Working
+            val working = state is ImageEditViewModel.UiState.Working
             HudPanel(modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = {
@@ -522,7 +522,7 @@ fun ImageEditScreen(
                 }
 
                 when (val s = state) {
-                    is UiState.Working -> Text(
+                    is ImageEditViewModel.UiState.Working -> Text(
                         text = if (bn)
                             "প্রোভাইডারের কাছে ছবি পাঠানো হচ্ছে… রেজাল্ট এলে তবেই ছবিটি দেখানো হবে।"
                         else
@@ -531,7 +531,7 @@ fun ImageEditScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp)
                     )
-                    is UiState.Error -> {
+                    is ImageEditViewModel.UiState.Error -> {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = s.message,
@@ -582,7 +582,7 @@ fun ImageEditScreen(
                             Modifier.pointerInput(Unit) {
                                 detectDragGestures { change, _ ->
                                     change.consume()
-                                    compareFraction = (change.position.x / size.width.toFloat())
+                                    compareFraction = (change.position.x / this.size.width.toFloat())
                                         .coerceIn(0.04f, 0.96f)
                                 }
                             }
@@ -616,8 +616,8 @@ fun ImageEditScreen(
                                         contentDescription = "After",
                                         modifier = Modifier.fillMaxSize()
                                             .drawWithContent {
-                                                clipRect(right = size.width * compareFraction) {
-                                                    drawContent()
+                                                clipRect(right = this.size.width * compareFraction) {
+                                                    this@drawWithContent.drawContent()
                                                 }
                                             },
                                         contentScale = ContentScale.Fit
