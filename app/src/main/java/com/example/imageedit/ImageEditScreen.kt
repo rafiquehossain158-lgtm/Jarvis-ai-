@@ -80,8 +80,8 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.prefs.AppLanguage
-import com.example.data.prefs.GeminiApiKeyVault
 import com.example.data.prefs.JarvisSettings
+import com.example.imageedit.local.LocalImageOps
 import com.example.ui.components.HudPanel
 import com.example.ui.components.JarvisAccentChip
 import com.example.ui.components.JarvisScreenHeader
@@ -138,11 +138,42 @@ private fun decodePreview(context: android.content.Context, uri: Uri, maxDimensi
  * voice) -> real provider edit -> Before/After compare -> Download / Save
  * to Gallery / Share. Without an API key it explains that instead of faking.
  */
+/** One labelled local-edit slider row (value shown as integer). */
+@Composable
+private fun LocalSliderRow(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    testTag: String? = null
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.width(110.dp)
+        )
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            modifier = Modifier.weight(1f).then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+        )
+        Text(
+            text = value.toInt().toString(),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.width(36.dp)
+        )
+    }
+}
+
 @Composable
 fun ImageEditScreen(
     settings: JarvisSettings,
     language: AppLanguage,
-    onSaveOpenAiConfig: (apiKey: String, baseUrl: String, model: String) -> Unit,
+    // Kept for call-site compatibility; the FREE editor no longer uses any
+    // OpenAI config (paid providers are blocked app-wide). Ignored by design.
+    @Suppress("UNUSED_PARAMETER") onSaveOpenAiConfig: (apiKey: String, baseUrl: String, model: String) -> Unit = { _, _, _ -> },
     onNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
     editViewModel: ImageEditViewModel = viewModel()
@@ -164,36 +195,42 @@ fun ImageEditScreen(
     var voiceError by remember { mutableStateOf<String?>(null) }
     var configSavedMsg by remember { mutableStateOf("") }
 
-    // --- Provider config (OpenAI reuses Image Creator's stored config) ---
-    var provider by remember { mutableStateOf(ImageEditConfigStore.loadProvider(context)) }
-    var openAiKey by remember(settings.imageApiKey) { mutableStateOf(settings.imageApiKey) }
-    var openAiBaseUrl by remember(settings.imageBaseUrl) { mutableStateOf(settings.imageBaseUrl) }
-    var openAiModel by remember(settings.imageModel) {
-        mutableStateOf(settings.imageModel.ifBlank { ImageEditConfigStore.DEFAULT_OPENAI_MODEL })
-    }
-    var geminiKey by remember {
-        mutableStateOf(
-            ImageEditConfigStore.loadGeminiKey(context).ifBlank {
-                GeminiApiKeyVault.getKeys(context).split(",").firstOrNull { it.isNotBlank() }.orEmpty()
-            }
-        )
-    }
-    var geminiModel by remember { mutableStateOf(ImageEditConfigStore.loadGeminiModel(context)) }
+    // --- FREE provider config (Cloudflare free account; Pollinations blocked: no verified zero-cost edit model) ---
+    var cfToken by remember { mutableStateOf(ImageEditConfigStore.loadCloudflareToken(context)) }
+    var cfAccount by remember { mutableStateOf(ImageEditConfigStore.loadCloudflareAccount(context)) }
+    var cfModel by remember { mutableStateOf(ImageEditConfigStore.loadCloudflareModel(context)) }
+    val capability by editViewModel.capability.collectAsStateWithLifecycle()
+    var cfUsedToday by remember { mutableStateOf(ImageEditConfigStore.cloudflareUsedToday(context)) }
 
-    fun currentConfig(): ImageEditConfig = when (provider) {
-        EditProvider.OPENAI -> ImageEditConfig(
-            provider = provider,
-            apiKey = openAiKey.trim(),
-            baseUrl = openAiBaseUrl.trim().ifBlank { "https://api.openai.com/v1" },
-            model = openAiModel.trim().ifBlank { ImageEditConfigStore.DEFAULT_OPENAI_MODEL }
+    fun freeChain(): List<ImageEditConfig> = listOf(
+        ImageEditConfig(
+            provider = EditProvider.CLOUDFLARE,
+            apiKey = cfToken.trim(),
+            accountId = cfAccount.trim(),
+            model = cfModel.trim().ifBlank { FreeProviderGuard.CLOUDFLARE_FREE_MODEL }
+        ),
+        ImageEditConfig(
+            provider = EditProvider.POLLINATIONS,
+            apiKey = "",
+            accountId = "",
+            model = "pollinations-gen"
         )
-        EditProvider.GEMINI -> ImageEditConfig(
-            provider = provider,
-            apiKey = geminiKey.trim(),
-            baseUrl = "",
-            model = geminiModel.trim().ifBlank { ImageEditConfigStore.DEFAULT_GEMINI_MODEL }
-        )
-    }
+    )
+
+    // --- Local editor state (100% on-device, offline) ---
+    var localBrightness by remember { mutableFloatStateOf(0f) }
+    var localContrast by remember { mutableFloatStateOf(0f) }
+    var localSaturation by remember { mutableFloatStateOf(0f) }
+    var localSharpness by remember { mutableFloatStateOf(0f) }
+    var localBlur by remember { mutableFloatStateOf(0f) }
+    var localFilter by remember { mutableStateOf(LocalImageOps.LocalFilter.NONE) }
+    var localCrop by remember { mutableStateOf(LocalImageOps.CropOption.ORIGINAL) }
+    var localRotation by remember { mutableStateOf(0) }
+    var localFlipH by remember { mutableStateOf(false) }
+    var localFlipV by remember { mutableStateOf(false) }
+    var localAutoEnhance by remember { mutableStateOf(false) }
+    var localBgMode by remember { mutableStateOf(LocalImageOps.BackgroundMode.NONE) }
+    val workingNow = state is ImageEditViewModel.UiState.Working
 
     // --- Launchers ---
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -299,6 +336,18 @@ fun ImageEditScreen(
             }
         }
     }
+    val pngDownloadLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        if (uri != null && successState != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(successState.resultBytes) }
+                onNotice(if (bn) "PNG ডাউনলোড হয়েছে ✓" else "PNG downloaded ✓")
+            }.onFailure {
+                onNotice(if (bn) "ডাউনলোড ব্যর্থ: ${it.message}" else "Download failed: ${it.message}")
+            }
+        }
+    }
 
     LaunchedEffect(savedNotice) {
         savedNotice?.let {
@@ -307,7 +356,10 @@ fun ImageEditScreen(
         }
     }
     LaunchedEffect(state) {
-        if (state is ImageEditViewModel.UiState.Success) compareFraction = 0.5f
+        if (state is ImageEditViewModel.UiState.Success) {
+            compareFraction = 0.5f
+            cfUsedToday = ImageEditConfigStore.cloudflareUsedToday(context)
+        }
     }
 
     val sourceBitmap = remember(sourceUriString) {
@@ -381,9 +433,139 @@ fun ImageEditScreen(
                 }
             }
 
+            // ---------- 1b. Local Editor (free, offline, on-device) ----------
+            HudPanel(modifier = Modifier.fillMaxWidth()) {
+                JarvisSectionLabel(
+                    if (bn) "Local Editor — সম্পূর্ণ ফ্রি · অফলাইন" else "Local Editor — 100% Free · Offline",
+                    accent
+                )
+                capability?.let { cap ->
+                    Text(
+                        text = cap.summary(bn),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().testTag("edit_capability")
+                    )
+                }
+                Text(
+                    text = if (bn)
+                        "ℹ️ ব্যাকগ্রাউন্ড টুল (ML Kit) প্রথমবার ব্যবহারে Play Services থেকে ছোট মডেল (~200KB) ডাউনলোড হতে পারে — ইন্টারনেট লাগতে পারে। ডাউনলোডের পর সম্পূর্ণ অফলাইন চলে।"
+                    else
+                        "ℹ️ Background tools (ML Kit) may download a small (~200KB) model via Play Services on first use — internet may be needed once. Afterwards it runs fully offline.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = hud.statusWarning,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                JarvisSectionLabel(if (bn) "ক্রপ" else "Crop", accent)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("local_crop")) {
+                    items(LocalImageOps.CropOption.entries.toList()) { option ->
+                        JarvisAccentChip(option.label, localCrop == option, accent, { localCrop = option })
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    JarvisAccentChip(
+                        if (bn) "অটো-এনহ্যান্স" else "Auto-Enhance", localAutoEnhance, accent,
+                        { localAutoEnhance = !localAutoEnhance }, Modifier.weight(1f)
+                    )
+                    JarvisAccentChip(
+                        "⟳ ${localRotation}°", localRotation != 0, accent,
+                        { localRotation = (localRotation + 90) % 360 }, Modifier.weight(1f)
+                    )
+                    JarvisAccentChip(
+                        if (bn) "Flip ↔" else "Flip ↔", localFlipH, accent,
+                        { localFlipH = !localFlipH }, Modifier.weight(1f)
+                    )
+                    JarvisAccentChip(
+                        if (bn) "Flip ↕" else "Flip ↕", localFlipV, accent,
+                        { localFlipV = !localFlipV }, Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                LocalSliderRow(if (bn) "ব্রাইটনেস" else "Brightness", localBrightness, -100f..100f, { localBrightness = it }, "local_brightness")
+                LocalSliderRow(if (bn) "কনট্রাস্ট" else "Contrast", localContrast, -100f..100f, { localContrast = it }, "local_contrast")
+                LocalSliderRow(if (bn) "কালার/স্যাচুরেশন" else "Saturation", localSaturation, -100f..100f, { localSaturation = it }, "local_saturation")
+                LocalSliderRow(if (bn) "শার্পনেস" else "Sharpness", localSharpness, 0f..100f, { localSharpness = it }, "local_sharpness")
+                LocalSliderRow(if (bn) "ব্লার ইফেক্ট" else "Blur Effect", localBlur, 0f..25f, { localBlur = it }, "local_blur")
+                Spacer(modifier = Modifier.height(6.dp))
+                JarvisSectionLabel(if (bn) "ফিল্টার" else "Filter", accent)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("local_filter")) {
+                    items(LocalImageOps.LocalFilter.entries.toList()) { f ->
+                        JarvisAccentChip(f.label(bn), localFilter == f, accent, { localFilter = f })
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                JarvisSectionLabel(if (bn) "ব্যাকগ্রাউন্ড (ML Kit, অন-ডিভাইস)" else "Background (ML Kit, on-device)", accent)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("local_background")) {
+                    items(LocalImageOps.BackgroundMode.entries.toList()) { mode ->
+                        JarvisAccentChip(mode.label(bn), localBgMode == mode, accent, { localBgMode = mode })
+                    }
+                }
+                if (localBgMode != LocalImageOps.BackgroundMode.NONE) {
+                    Text(
+                        text = if (bn)
+                            "ব্যক্তি/পশু/প্রধান অবজেক্ট শনাক্ত করে মাস্ক তৈরি হবে। Remove বেছে নিলে আউটপুট স্বচ্ছ PNG হবে।"
+                        else
+                            "The main subject (person/pet/object) is detected on-device. \"Remove\" outputs a transparent PNG.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = {
+                        val uriStr = sourceUriString
+                        if (uriStr.isNullOrBlank()) {
+                            onNotice(if (bn) "আগে একটি ছবি বেছে নিন (Gallery/Camera)।" else "Pick a photo first (Gallery/Camera).")
+                            return@Button
+                        }
+                        editViewModel.editLocal(
+                            sourceUri = Uri.parse(uriStr),
+                            plan = LocalImageOps.LocalEditPlan(
+                                crop = localCrop,
+                                maxDimension = capability?.maxLocalDimension ?: 1024,
+                                rotationDegrees = localRotation,
+                                flipHorizontal = localFlipH,
+                                flipVertical = localFlipV,
+                                brightness = localBrightness,
+                                contrast = localContrast,
+                                saturation = localSaturation,
+                                sharpness = localSharpness,
+                                filter = localFilter,
+                                effectBlurRadius = localBlur.toInt(),
+                                autoEnhance = localAutoEnhance,
+                                backgroundMode = localBgMode
+                            ),
+                            localOnlyPrivacyMode = settings.localOnlyPrivacyMode
+                        )
+                    },
+                    enabled = !workingNow,
+                    modifier = Modifier.fillMaxWidth().testTag("edit_local_apply")
+                ) {
+                    if (workingNow) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text(" " + (if (bn) "প্রসেস হচ্ছে…" else "Processing…"))
+                    } else {
+                        Text(if (bn) "Local এডিট প্রয়োগ করুন (ফ্রি · অফলাইন)" else "Apply Local Edit (Free · Offline)")
+                    }
+                }
+                TextButton(onClick = {
+                    localBrightness = 0f; localContrast = 0f; localSaturation = 0f
+                    localSharpness = 0f; localBlur = 0f
+                    localFilter = LocalImageOps.LocalFilter.NONE
+                    localCrop = LocalImageOps.CropOption.ORIGINAL
+                    localRotation = 0; localFlipH = false; localFlipV = false
+                    localAutoEnhance = false; localBgMode = LocalImageOps.BackgroundMode.NONE
+                }) {
+                    Text(if (bn) "Local রিসেট করুন" else "Reset Local")
+                }
+            }
+
             // ---------- 2. Preset + size ----------
             HudPanel(modifier = Modifier.fillMaxWidth()) {
-                JarvisSectionLabel(if (bn) "2 · এডিটের ধরন" else "2 · Edit Type", accent)
+                JarvisSectionLabel(if (bn) "2 · এডিটের ধরন (AI, ফ্রি)" else "2 · Edit Type (AI, Free)", accent)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("edit_presets")) {
                     items(EditPreset.entries.toList()) { p ->
                         JarvisAccentChip(p.label(bn), preset == p, accent, { preset = p })
@@ -419,6 +601,16 @@ fun ImageEditScreen(
                         "Oil painting, classical art",
                         "Cyberpunk neon style",
                         if (bn) "কার্টুন স্টাইলে বদলে দিন" else "Cartoon style"
+                    )
+                    EditPreset.OUTFIT_CHANGE -> listOf(
+                        if (bn) "লাল জামদানি শাড়ি পরান" else "Put on a red Jamdani saree",
+                        if (bn) "নীল ব্লেজার ও সাদা শার্ট" else "Navy blazer and white shirt",
+                        if (bn) "হলুদ পাঞ্জাবি" else "Yellow panjabi"
+                    )
+                    EditPreset.OBJECT_ADD -> listOf(
+                        if (bn) "মাথার উপর লাল ছাতা যোগ করুন" else "Add a red umbrella above the head",
+                        if (bn) "পাশে একটি ছোট কুকুর বসান" else "Add a small dog sitting beside",
+                        if (bn) "হাতে কফির কাপ দিন" else "Put a coffee cup in hand"
                     )
                     else -> emptyList()
                 }
@@ -498,10 +690,10 @@ fun ImageEditScreen(
                             onNotice(if (bn) "আগে একটি ছবি বেছে নিন (Gallery/Camera)।" else "Pick a photo first (Gallery/Camera).")
                             return@Button
                         }
-                        val cfg = currentConfig()
-                        ImageEditConfigStore.save(context, cfg, size, preset)
+                        val chain = freeChain()
+                        ImageEditConfigStore.save(context, chain.first(), size, preset)
                         editViewModel.edit(
-                            config = cfg,
+                            configs = chain,
                             preset = preset,
                             userPrompt = prompt,
                             size = size,
@@ -542,9 +734,9 @@ fun ImageEditScreen(
                         if (s.needsApiKey) {
                             Text(
                                 text = if (bn)
-                                    "👇 নিচের Provider Configuration-এ আপনার আসল API Key দিয়ে Save করুন, তারপর আবার Edit চাপুন।"
+                                    "👇 নিচের Free Provider সেকশনে Cloudflare ফ্রি Token/Account দিয়ে Save করুন, অথবা উপরের Local Editor (সম্পূর্ণ ফ্রি, অফলাইন) ব্যবহার করুন।"
                                 else
-                                    "👇 Add your real API key in Provider Configuration below, tap Save, then Edit again.",
+                                    "👇 Add your free Cloudflare token/account in the Free Provider section below and Save, or use the Local Editor above (fully free, offline).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = hud.statusWarning,
                                 modifier = Modifier.padding(top = 4.dp)
@@ -664,7 +856,11 @@ fun ImageEditScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {
-                                downloadLauncher.launch("jarvis_edit_${System.currentTimeMillis()}.jpg")
+                                if (successState.isPng) {
+                                    pngDownloadLauncher.launch("jarvis_edit_${System.currentTimeMillis()}.png")
+                                } else {
+                                    downloadLauncher.launch("jarvis_edit_${System.currentTimeMillis()}.jpg")
+                                }
                             },
                             modifier = Modifier.weight(1f).testTag("edit_download")
                         ) {
@@ -686,7 +882,7 @@ fun ImageEditScreen(
                                 runCatching {
                                     val uri = Uri.parse(successState.savedUriString)
                                     val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "image/jpeg"
+                                        type = successState.mimeType
                                         putExtra(Intent.EXTRA_STREAM, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
@@ -717,92 +913,86 @@ fun ImageEditScreen(
                 }
             }
 
-            // ---------- 6. Provider configuration ----------
+            // ---------- 6. Free provider configuration ----------
             HudPanel(modifier = Modifier.fillMaxWidth()) {
                 JarvisSectionLabel(
-                    if (bn) "Provider কনফিগারেশন (API Key)" else "Provider Configuration (API Key)",
+                    if (bn) "Free AI Provider (সীমিত ফ্রি কোটা)" else "Free AI Provider (limited free quota)",
                     accent
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    JarvisAccentChip(
-                        EditProvider.OPENAI.label(bn), provider == EditProvider.OPENAI, accent,
-                        { provider = EditProvider.OPENAI }, Modifier.weight(1f)
-                    )
-                    JarvisAccentChip(
-                        EditProvider.GEMINI.label(bn), provider == EditProvider.GEMINI, accent,
-                        { provider = EditProvider.GEMINI }, Modifier.weight(1f)
-                    )
-                }
+                Text(
+                    text = if (bn)
+                        "⛔ Paid API সম্পূর্ণ ব্লক — এই অ্যাপে কোনো Billing/Upgrade কোড নেই। কোটা শেষ হলে request বন্ধ হবে, টাকা কাটবে না।"
+                    else
+                        "⛔ Paid APIs are fully blocked — this app has no billing/upgrade code. When quota ends, requests stop; nothing is charged.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = hud.statusCritical,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(modifier = Modifier.height(8.dp))
-                if (provider == EditProvider.OPENAI) {
-                    OutlinedTextField(
-                        value = openAiKey, onValueChange = { openAiKey = it; configSavedMsg = "" },
-                        label = { Text(if (bn) "API Key (শুধু এই ডিভাইসে সংরক্ষিত)" else "API Key (saved only on this device)") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth().testTag("edit_openai_key")
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = openAiBaseUrl, onValueChange = { openAiBaseUrl = it },
-                        label = { Text("Base URL") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = openAiModel, onValueChange = { openAiModel = it },
-                        label = { Text(if (bn) "Model (যেমন gpt-image-1)" else "Model (e.g. gpt-image-1)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = if (bn)
-                            "এই Key Image Creator-এর সাথেও শেয়ার হয় — একবার দিলেই দুই জায়গাতেই কাজ করবে।"
-                        else
-                            "This key is shared with Image Creator — set it once, use it in both.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = geminiKey, onValueChange = { geminiKey = it; configSavedMsg = "" },
-                        label = { Text(if (bn) "Gemini API Key (এই ডিভাইসেই থাকে)" else "Gemini API Key (stored only on this device)") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth().testTag("edit_gemini_key")
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = geminiModel, onValueChange = { geminiModel = it },
-                        label = { Text("Model (gemini-2.5-flash-image)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = if (bn)
-                            "Key খালি থাকলে Settings/Gemini Vault-এর প্রথম Key ব্যবহার করা হবে।"
-                        else
-                            "If empty, the first key from your Gemini Vault in Settings is used.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
+                JarvisSectionLabel("Cloudflare Workers AI — " + (if (bn) "ফ্রি" else "Free"), accent)
+                Text(
+                    text = if (bn)
+                        "আজকের ব্যবহার (অ্যাপের নিরাপত্তা ক্যাপ): $cfUsedToday/${ImageEditConfigStore.CLOUDFLARE_DAILY_CAP} বার · বাকি ${ImageEditConfigStore.CLOUDFLARE_DAILY_CAP - cfUsedToday} · মডেল: $cfModel\n" +
+                        "ফ্রি Cloudflare অ্যাকাউন্ট বানিয়ে Account ID ও API Token দিন (Billing চালু করবেন না)। Token শুধু এই ডিভাইসের private storage-এ থাকে।"
+                    else
+                        "Used today (app-side safety cap): $cfUsedToday/${ImageEditConfigStore.CLOUDFLARE_DAILY_CAP} · Model: $cfModel\n" +
+                        "Create a FREE Cloudflare account for the Account ID + API token (do NOT enable billing). The token stays in this device's private storage only.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = cfAccount, onValueChange = { cfAccount = it; configSavedMsg = "" },
+                    label = { Text("Cloudflare Account ID") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("edit_cf_account")
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = cfToken, onValueChange = { cfToken = it; configSavedMsg = "" },
+                    label = { Text(if (bn) "Cloudflare API Token (ফ্রি)" else "Cloudflare API Token (Free)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth().testTag("edit_cf_token")
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = cfModel, onValueChange = { cfModel = it },
+                    label = { Text("Model (Free allowlist only)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("edit_cf_model")
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                JarvisSectionLabel("Pollinations", accent)
+                Text(
+                    text = if (bn) FreeImageEditProviders.PollinationsFreeProvider.statusBn
+                    else FreeImageEditProviders.PollinationsFreeProvider.statusEn,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = hud.statusWarning,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = if (bn)
+                        "OpenAI / Gemini Image: Paid — FREE policy-তে ব্লক (Gemini image free quota = 0)।"
+                    else
+                        "OpenAI / Gemini Image: Paid — blocked by FREE policy (Gemini image free quota = 0).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
-                        val cfg = currentConfig()
-                        if (provider == EditProvider.OPENAI) {
-                            onSaveOpenAiConfig(cfg.apiKey, cfg.baseUrl, cfg.model)
-                        }
+                        val cfg = freeChain().first()
                         ImageEditConfigStore.save(context, cfg, size, preset)
-                        configSavedMsg = if (bn) "✓ Provider সেভ হয়েছে।" else "✓ Provider saved."
+                        cfUsedToday = ImageEditConfigStore.cloudflareUsedToday(context)
+                        configSavedMsg = if (bn) "✓ Free Provider সেভ হয়েছে।" else "✓ Free provider saved."
                         onNotice(configSavedMsg)
                     },
                     modifier = Modifier.fillMaxWidth().testTag("edit_save_config")
                 ) {
-                    Text(if (bn) "Provider সেভ করুন" else "Save Provider")
+                    Text(if (bn) "Free Provider সেভ করুন" else "Save Free Provider")
                 }
                 if (configSavedMsg.isNotBlank()) {
                     Text(
@@ -815,9 +1005,9 @@ fun ImageEditScreen(
                 if (settings.localOnlyPrivacyMode) {
                     Text(
                         text = if (bn)
-                            "⚠️ Local-Only Privacy Shield চালু আছে — ক্লাউড এডিট ব্লক থাকবে। Settings থেকে বন্ধ করুন।"
+                            "⚠️ Local-Only Privacy Shield চালু আছে — ক্লাউড AI এডিট ব্লক থাকবে (Local এডিট চলবে)। Settings থেকে বন্ধ করুন।"
                         else
-                            "⚠️ Local-Only Privacy Shield is ON — cloud editing is blocked. Turn it off in Settings.",
+                            "⚠️ Local-Only Privacy Shield is ON — cloud AI editing is blocked (Local editing still works). Turn it off in Settings.",
                         style = MaterialTheme.typography.bodySmall,
                         color = hud.statusWarning,
                         modifier = Modifier.padding(top = 6.dp)

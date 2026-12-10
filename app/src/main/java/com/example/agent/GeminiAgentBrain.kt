@@ -2,6 +2,7 @@ package com.example.agent
 
 import android.content.Context
 import android.util.Log
+import com.example.ai.PaidApiGuard
 import com.example.data.prefs.GeminiApiKeyVault
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
@@ -35,6 +36,8 @@ class GeminiAgentBrain(private val context: Context) : AgentBrain {
 
     override suspend fun next(systemPrompt: String, turns: List<AgentTurn>): String =
         withContext(Dispatchers.IO) {
+            // FINAL BILLING SAFETY: Gemini cloud (REST + Firebase) fully blocked.
+            PaidApiGuard.geminiCloudBlockReason(models.first())?.let { throw IllegalStateException(it) }
             val keys = GeminiApiKeyVault.getKeys(context)
                 .split(",", "\n", ";")
                 .map { it.trim() }
@@ -74,6 +77,10 @@ class GeminiAgentBrain(private val context: Context) : AgentBrain {
         }
 
     private fun callRest(key: String, model: String, system: String, turns: List<AgentTurn>): String {
+        // FREE-ONLY guard: paid-tier Gemini models are refused before any request.
+        if (!PaidApiGuard.isFreeEligibleGeminiTextModel(model)) {
+            throw HttpFailure(403, PaidApiGuard.geminiBlockedMessage(model))
+        }
         val conn = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             .openConnection() as HttpURLConnection
         try {
@@ -134,6 +141,10 @@ class GeminiAgentBrain(private val context: Context) : AgentBrain {
     }
 
     private suspend fun viaFirebase(system: String, turns: List<AgentTurn>): String {
+        // FREE-ONLY guard (defense in depth; this constant passes the policy).
+        if (!PaidApiGuard.isFreeEligibleGeminiTextModel("gemini-3.5-flash-lite")) {
+            throw HttpFailure(403, PaidApiGuard.geminiBlockedMessage("gemini-3.5-flash-lite"))
+        }
         val model = Firebase.ai.generativeModel(
             modelName = "gemini-3.5-flash-lite",
             generationConfig = generationConfig {

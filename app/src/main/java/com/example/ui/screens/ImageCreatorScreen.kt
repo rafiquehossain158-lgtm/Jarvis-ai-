@@ -280,9 +280,16 @@ fun ImageCreatorScreen(
                 JarvisSectionLabel(if (bn) "Provider কনফিগারেশন" else "Provider Configuration", accent)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     JarvisAccentChip("Pollinations (No Key)", provider == "pollinations", accent, { provider = "pollinations" }, Modifier.weight(1f))
-                    JarvisAccentChip("OpenAI Compatible", provider == "openai", accent, { provider = "openai" }, Modifier.weight(1f))
+                    JarvisAccentChip("OpenAI (Paid • Blocked)", provider == "openai", accent, { provider = "openai" }, Modifier.weight(1f))
                 }
                 if (provider == "openai") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = if (bn) "⛔ Paid API — FREE policy-তে ব্লক করা। Key সেভ থাকলেও কোনো request পাঠানো হবে না।" else "⛔ Paid API — blocked by FREE policy. No request will ever be sent, even with a saved key.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = hud.statusCritical,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = apiKey, onValueChange = { apiKey = it },

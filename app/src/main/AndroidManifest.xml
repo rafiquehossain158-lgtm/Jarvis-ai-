@@ -72,6 +72,11 @@
             android:name=".device.ReminderReceiver"
             android:exported="false" />
 
+        <!-- ML Kit Subject Segmentation: download on-device model at install (free, Play Services) -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="subject_segment" />
+
         <!-- AI Image Editor: camera capture via FileProvider (TakePicture needs no CAMERA permission) -->
         <provider
             android:name="androidx.core.content.FileProvider"

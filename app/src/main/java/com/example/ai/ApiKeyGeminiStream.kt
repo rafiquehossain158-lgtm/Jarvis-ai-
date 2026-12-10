@@ -41,6 +41,8 @@ object ApiKeyGeminiStream {
         history: List<ChatMessageEntity>,
         userPrompt: String
     ): Flow<AiStreamEvent> = flow {
+        // FINAL BILLING SAFETY: Gemini cloud is fully blocked (see PaidApiGuard).
+        PaidApiGuard.geminiCloudBlockReason(preferredModels.first())?.let { throw IllegalStateException(it) }
         val keys = rawKeys
             .split(",", "\n", ";")
             .map { it.trim() }
@@ -142,7 +144,8 @@ object ApiKeyGeminiStream {
                             }
                         }
                         if (canGenerate && lower.startsWith("gemini") && lower.contains("flash") &&
-                            skipWords.none { lower.contains(it) }
+                            skipWords.none { lower.contains(it) } &&
+                            PaidApiGuard.isFreeEligibleGeminiTextModel(name)
                         ) {
                             found.add(name)
                         }
@@ -192,6 +195,10 @@ object ApiKeyGeminiStream {
         useSearch: Boolean,
         onText: suspend (String) -> Unit
     ) {
+        // FREE-ONLY guard: never send a request for a paid-tier Gemini model.
+        if (!PaidApiGuard.isFreeEligibleGeminiTextModel(model)) {
+            throw AttemptFailure(403, PaidApiGuard.geminiBlockedMessage(model))
+        }
         val url = URL(
             "https://generativelanguage.googleapis.com/v1beta/models/$model:streamGenerateContent?alt=sse"
         )

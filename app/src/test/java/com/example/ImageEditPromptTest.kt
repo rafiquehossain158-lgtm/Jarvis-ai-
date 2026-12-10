@@ -35,6 +35,8 @@ class ImageEditPromptTest {
         assertTrue(ImageEditPromptBuilder.requiresUserPrompt(EditPreset.BACKGROUND_REPLACE))
         assertTrue(ImageEditPromptBuilder.requiresUserPrompt(EditPreset.OBJECT_REMOVE))
         assertTrue(ImageEditPromptBuilder.requiresUserPrompt(EditPreset.STYLE))
+        assertTrue(ImageEditPromptBuilder.requiresUserPrompt(EditPreset.OUTFIT_CHANGE))
+        assertTrue(ImageEditPromptBuilder.requiresUserPrompt(EditPreset.OBJECT_ADD))
         assertFalse(ImageEditPromptBuilder.requiresUserPrompt(EditPreset.ENHANCE))
         assertFalse(ImageEditPromptBuilder.requiresUserPrompt(EditPreset.BACKGROUND_REMOVE))
         assertFalse(ImageEditPromptBuilder.requiresUserPrompt(EditPreset.CUSTOM))

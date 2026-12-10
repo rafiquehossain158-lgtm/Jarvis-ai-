@@ -118,6 +118,8 @@ dependencies {
   // implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
+  // ML Kit Subject Segmentation (on-device, free) — FREE local background remove/blur/replace only.
+  implementation(libs.play.services.mlkit.subject.segmentation)
   // Uncomment to use Firestore:
   // implementation(libs.firebase.firestore)
 

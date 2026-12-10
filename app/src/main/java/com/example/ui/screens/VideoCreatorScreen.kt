@@ -99,6 +99,18 @@ fun VideoCreatorScreen(
                 icon = Icons.Filled.Movie
             )
 
+            HudPanel(modifier = Modifier.fillMaxWidth(), accentColor = hud.statusCritical) {
+                JarvisSectionLabel(if (bn) "⛔ Paid API Disabled" else "⛔ Paid API Disabled", hud.statusCritical)
+                Text(
+                    text = if (bn)
+                        "Runway একটি Paid API — FREE policy-তে সম্পূর্ণ ব্লক করা। Key থাকলেও কোনো request পাঠানো হয় না, কোনো টাকা কাটে না। এই মুহূর্তে ফ্রি ক্লাউড ভিডিও বিকল্প নেই।"
+                    else
+                        "Runway is a PAID API — fully blocked under FREE policy. No request is sent even with a saved key; nothing is charged. No free cloud video alternative exists right now.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
             if (!hasKey) {
                 HudPanel(modifier = Modifier.fillMaxWidth(), accentColor = hud.statusWarning) {
                     JarvisSectionLabel("API REQUIRED", hud.statusWarning)

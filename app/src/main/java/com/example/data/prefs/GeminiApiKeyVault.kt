@@ -60,6 +60,11 @@ fun GeminiApiKeyCard(modifier: Modifier = Modifier) {
                 text = "একটির কোটা শেষ হলে পরের কী স্বয়ংক্রিয়ভাবে ব্যবহার হবে। একাধিক কী থাকলে কমা (,) দিয়ে লিখুন।",
                 style = MaterialTheme.typography.bodySmall
             )
+            Text(
+                text = "⛔ BILLING-SAFETY: Gemini Cloud বর্তমানে সম্পূর্ণ বন্ধ — কোনো Key দিয়ে কোনো Cloud request পাঠানো হয় না (Billing-enabled প্রজেক্টে বিল এড়াতে)। Key গুলো অক্ষত আছে; লোকাল কমান্ড ও ডিভাইস ভয়েস চলবে।",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
             OutlinedTextField(
                 value = inputText,
                 onValueChange = {

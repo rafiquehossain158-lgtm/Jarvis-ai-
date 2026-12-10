@@ -46,6 +46,20 @@ enum class EditPreset(
         instructionEn = "Remove the object/person/element described by the user from this image and fill the area naturally with matching background texture and lighting. Keep everything else unchanged.",
         hintBn = "প্রম্পটে লিখুন কোন অবজেক্টটি সরাতে চান"
     ),
+    OUTFIT_CHANGE(
+        id = "outfit_change",
+        labelEn = "Change Outfit",
+        labelBn = "পোশাক বদলান",
+        instructionEn = "Change the person's outfit/clothing to what the user describes. Keep the same person, face, pose, body shape and background; only the clothing changes, photorealistic fabric and fit.",
+        hintBn = "প্রম্পটে লিখুন কোন পোশাক পরাতে চান"
+    ),
+    OBJECT_ADD(
+        id = "object_add",
+        labelEn = "Add Object",
+        labelBn = "অবজেক্ট যোগ করুন",
+        instructionEn = "Add the object/element described by the user into this image naturally: correct perspective, lighting, shadows and scale. Keep everything else unchanged.",
+        hintBn = "প্রম্পটে লিখুন কী যোগ করতে চান"
+    ),
     ENHANCE(
         id = "enhance",
         labelEn = "Photo Enhance",
@@ -87,7 +101,7 @@ object ImageEditPromptBuilder {
     /**
      * Builds the final instruction sent to the image-edit provider.
      * The user's own words (Bengali or English) are passed through verbatim —
-     * modern image models (gpt-image-1, gemini-2.5-flash-image) understand Bengali.
+     * modern image-edit models understand Bengali prompts directly.
      */
     fun build(preset: EditPreset, userPrompt: String): String {
         val user = userPrompt.trim()
@@ -103,32 +117,50 @@ object ImageEditPromptBuilder {
 
     /** Presets that are meaningless without the user specifying a target. */
     fun requiresUserPrompt(preset: EditPreset): Boolean =
-        preset == EditPreset.BACKGROUND_REPLACE || preset == EditPreset.OBJECT_REMOVE || preset == EditPreset.STYLE
+        preset == EditPreset.BACKGROUND_REPLACE || preset == EditPreset.OBJECT_REMOVE ||
+            preset == EditPreset.STYLE || preset == EditPreset.OUTFIT_CHANGE ||
+            preset == EditPreset.OBJECT_ADD
 }
 
+/**
+ * FREE-ONLY providers for the AI Image Editor. Paid providers were removed
+ * from this enum entirely (no OpenAI, no Gemini image): a stored legacy id
+ * ("openai"/"gemini") resolves to CLOUDFLARE here, and [FreeProviderGuard]
+ * additionally blocks every paid model family by pattern. There is no
+ * billing/purchase code path in this module.
+ */
 enum class EditProvider(val id: String, val labelEn: String, val labelBn: String) {
-    OPENAI("openai", "OpenAI Compatible", "OpenAI Compatible"),
-    GEMINI("gemini", "Google Gemini", "Google Gemini");
+    CLOUDFLARE("cloudflare", "Cloudflare Workers AI (Free)", "Cloudflare Workers AI (ফ্রি)"),
+    POLLINATIONS("pollinations", "Pollinations (Zero-Cost যাচাই বাকি)", "Pollinations (Zero-Cost যাচাই বাকি)");
 
     fun label(bn: Boolean): String = if (bn) labelBn else labelEn
 
     companion object {
-        fun fromId(id: String?): EditProvider = entries.firstOrNull { it.id == id } ?: OPENAI
+        /** Fallback chain order: try each free provider in turn, never a paid one. */
+        val FREE_CHAIN: List<EditProvider> = listOf(CLOUDFLARE, POLLINATIONS)
+
+        fun fromId(id: String?): EditProvider = entries.firstOrNull { it.id == id } ?: CLOUDFLARE
     }
 }
 
 /**
- * Configuration for one edit request. Keys are supplied by the UI from the
- * app's private storage only (DataStore / private SharedPreferences) —
- * never hard-coded, never logged.
+ * Configuration for one free edit request. The token is supplied by the UI
+ * from private on-device storage only — never hard-coded, never logged,
+ * and never sent anywhere except the provider's allowlisted host.
  */
 data class ImageEditConfig(
-    val provider: EditProvider = EditProvider.OPENAI,
+    val provider: EditProvider = EditProvider.CLOUDFLARE,
+    /** Cloudflare API token (free account). Unused for Pollinations (blocked). */
     val apiKey: String = "",
-    /** OpenAI-compatible base URL, e.g. https://api.openai.com/v1 */
-    val baseUrl: String = "https://api.openai.com/v1",
-    /** OpenAI: gpt-image-1 · Gemini: gemini-2.5-flash-image */
-    val model: String = "gpt-image-1"
+    /** Cloudflare account id (free account). */
+    val accountId: String = "",
+    /** Must pass [FreeProviderGuard.isModelAllowed]; defaults to the verified free model. */
+    val model: String = FreeProviderGuard.CLOUDFLARE_FREE_MODEL
 ) {
     fun hasKey(): Boolean = apiKey.isNotBlank()
+    fun isConfiguredForFreeUse(): Boolean = when (provider) {
+        EditProvider.CLOUDFLARE -> apiKey.isNotBlank() && accountId.isNotBlank() &&
+            FreeProviderGuard.isModelAllowed(provider, model)
+        EditProvider.POLLINATIONS -> false // no verified zero-cost editing model
+    }
 }

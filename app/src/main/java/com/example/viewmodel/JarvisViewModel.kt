@@ -850,6 +850,15 @@ class JarvisViewModel(
             _imageError.value = "Local-Only Privacy Shield is ON, so cloud image generation is blocked. Turn it off in Settings to use Image Creator."
             return
         }
+        // FREE-ONLY POLICY (2026-12-10): the OpenAI image provider is a PAID
+        // API and is blocked app-wide in Image Creator too — no request is
+        // ever sent to it, so no charge can occur. The stored key/config is
+        // left untouched (data preserved); only the provider call is refused.
+        // Pollinations Classic text-to-image (verified zero-cost) remains available.
+        if (s.imageProvider == "openai") {
+            _imageError.value = "PAID_BLOCKED: OpenAI Image API একটি Paid API — FREE policy অনুযায়ী এই অ্যাপে ব্লক করা হয়েছে। কোনো request পাঠানো হয়নি, কোনো টাকা কাটেনি। Pollinations (Free) ব্যবহার করুন অথবা AI Image Editor-এর Local/Cloudflare Free এডিট ব্যবহার করুন।"
+            return
+        }
         _imageBusy.value = true
         _imageError.value = null
         viewModelScope.launch {
@@ -914,6 +923,11 @@ class JarvisViewModel(
             _videoError.value = "Local-Only Privacy Shield is ON, so cloud video generation is blocked. Turn it off in Settings to use Video Creator."
             return
         }
+        // FREE-ONLY POLICY: Runway is a PAID API — blocked before any request.
+        // Video Creator UI/settings/key data are preserved; only the call is refused.
+        _videoError.value = com.example.ai.PaidApiGuard.RUNWAY_BLOCKED_MESSAGE
+        return
+        @Suppress("UNREACHABLE_CODE")
         if (s.videoApiKey.isBlank()) {
             _videoError.value = "API_REQUIRED: Add your Video Provider API key in Provider Configuration below, then try again. No video is created without a provider."
             return

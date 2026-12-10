@@ -28,6 +28,10 @@ object ApiFallbackManager {
         rawApiKeys: String,
         systemInstruction: String = "You are JARVIS, a helpful AI assistant. Reply concisely in the user's language (Bangla or English). Address the user as Sir."
     ): String = withContext(Dispatchers.IO) {
+        // FINAL BILLING SAFETY: Gemini cloud blocked → local offline fallback, no request.
+        if (PaidApiGuard.GEMINI_CLOUD_BLOCKED) {
+            return@withContext localOfflineFallback(prompt, quotaExhausted = true)
+        }
         val keys = rawApiKeys
             .split(",", "\n", ";")
             .map { it.trim() }
@@ -72,6 +76,10 @@ object ApiFallbackManager {
         model: String,
         systemInstruction: String
     ): ApiAttemptResult {
+        // FREE-ONLY guard: paid-tier Gemini models never reach the network.
+        if (!PaidApiGuard.isFreeEligibleGeminiTextModel(model)) {
+            return ApiAttemptResult(success = false, text = PaidApiGuard.geminiBlockedMessage(model))
+        }
         var connection: HttpURLConnection? = null
         return try {
             val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")

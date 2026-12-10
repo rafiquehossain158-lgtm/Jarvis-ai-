@@ -49,7 +49,9 @@ class FirebaseJarvisAiRepository : JarvisAiRepository {
         telemetry: DeviceTelemetry?,
         installedAppNames: List<String>
     ) = Firebase.ai.generativeModel(
-        modelName = MODEL_NAME,
+        // FREE-ONLY guard evaluated before the model is built (constant passes).
+        modelName = MODEL_NAME.takeIf { PaidApiGuard.isFreeEligibleGeminiTextModel(it) }
+            ?: throw IllegalStateException(PaidApiGuard.geminiBlockedMessage(MODEL_NAME)),
         generationConfig = generationConfig {
             thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.LOW }
             maxOutputTokens = 500
@@ -67,6 +69,9 @@ class FirebaseJarvisAiRepository : JarvisAiRepository {
         telemetry: DeviceTelemetry?,
         installedAppNames: List<String>
     ): Flow<AiStreamEvent> = flow {
+        // FINAL BILLING SAFETY: ALL Gemini cloud requests (saved-key REST and
+        // Firebase AI Logic) are blocked before any network I/O. See PaidApiGuard.
+        PaidApiGuard.geminiCloudBlockReason(MODEL_NAME)?.let { throw IllegalStateException(it) }
         // If the user saved their own Gemini API keys in Settings, use them first
         // (they rotate automatically when one runs out of quota).
         val savedKeys = runCatching {

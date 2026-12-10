@@ -17,6 +17,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import com.example.ai.PaidApiGuard
 import com.example.data.prefs.AppLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -83,6 +84,7 @@ class VoiceEngine(private val context: Context) {
     @Volatile private var inContinuousRestart = false
 
     private var elevenApiKey: String = ""
+    @Volatile private var elevenLabsBlockedNoticed: Boolean = false
     private var elevenVoiceId: String = ""
     private var audioTrack: AudioTrack? = null
     @Volatile private var elevenAudioStarted = false
@@ -172,7 +174,17 @@ class VoiceEngine(private val context: Context) {
     }
 
     private fun speakWithElevenLabs(clean: String) {
-        stopSpeaking()
+        // FREE-ONLY POLICY: ElevenLabs is a paid API — NEVER call it.
+        // The saved key/settings data is preserved untouched; speech falls
+        // back to the free on-device Android TTS instead (one-time notice).
+        if (!elevenLabsBlockedNoticed) {
+            elevenLabsBlockedNoticed = true
+            _voiceError.value = PaidApiGuard.ELEVENLABS_BLOCKED_MESSAGE
+            Log.w(TAG, "ElevenLabs blocked by FREE policy; using device TTS.")
+        }
+        speakWithAndroidTts(VoiceTags.strip(clean))
+        return
+        @Suppress("UNREACHABLE_CODE") stopSpeaking()
         _isSpeaking.value = true
         elevenAudioStarted = false
         val parts = splitIntoParts(prepareForSpeech(clean))
