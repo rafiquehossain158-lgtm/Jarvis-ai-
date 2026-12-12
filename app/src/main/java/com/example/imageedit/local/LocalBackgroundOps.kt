@@ -132,7 +132,8 @@ object LocalBackgroundOps {
         val combined = FloatArray(w * h)
         runCatching { result.foregroundConfidenceMask }
             .getOrNull()?.let { arr ->
-                val limit = minOf(combined.size, arr.size)
+                // ML Kit returns a FloatBuffer (not an array): element count is remaining(), not size.
+                val limit = minOf(combined.size, arr.remaining())
                 for (i in 0 until limit) combined[i] = maxOf(combined[i], arr[i])
             }
         runCatching { result.subjects }.getOrNull()?.forEach { subject ->
