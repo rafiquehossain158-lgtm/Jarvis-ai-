@@ -23,7 +23,7 @@ object VoiceCommandRouter {
         "এজেন্ট থামাও", "এজেন্ট থামান", "এজেন্ট বন্ধ", "এজেন্ট থামো",
         "एजेंट रोको", "एजेंट बंद", "एजेंट बंद करो"
     )
-    private val agentPrefixes = listOf("jarvis agent", "agent mode", "agent", "এজেন্ট", "एजेंट")
+    private val agentPrefixes = listOf("aru agent", "jarvis agent", "agent mode", "agent", "এজেন্ট", "एजेंट")
     private val browsePrefixes = listOf(
         "browse", "browser", "go to", "visit", "ব্রাউজারে", "ব্রাউজার", "ব্রাউজ", "ওয়েবসাইট",
         "ब्राउज़र", "ब्राउज़", "ब्राउजर"

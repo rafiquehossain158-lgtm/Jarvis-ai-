@@ -27,6 +27,9 @@ object DeviceFiles {
         val out = ArrayList<DeviceFileItem>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val seeds = listOf(
+                "Download/ARU%" to "Download/ARU",
+                "Pictures/ARU%" to "Pictures/ARU",
+                "Movies/ARU%" to "Movies/ARU",
                 "Download/Jarvis%" to "Download/Jarvis",
                 "Pictures/Jarvis%" to "Pictures/Jarvis",
                 "Movies/Jarvis%" to "Movies/Jarvis"
@@ -63,20 +66,24 @@ object DeviceFiles {
                 }
             }
         }
-        // App-specific external folder (always accessible, no permission needed)
+        // App-specific external folders (always accessible, no permission needed).
+        // ARU is the current folder; legacy Jarvis folder is still listed so
+        // files saved before the rename remain visible.
         runCatching {
-            val dir = File(context.getExternalFilesDir(null), "Jarvis")
-            dir.listFiles()?.sortedByDescending { it.lastModified() }?.take(100)?.forEach { f ->
-                if (out.none { it.name == f.name }) {
-                    out.add(
-                        DeviceFileItem(
-                            name = f.name,
-                            uriString = Uri.fromFile(f).toString(),
-                            mimeType = mimeForName(f.name),
-                            sizeBytes = f.length(),
-                            source = "App folder"
+            for (folderName in listOf("ARU", "Jarvis")) {
+                val dir = File(context.getExternalFilesDir(null), folderName)
+                dir.listFiles()?.sortedByDescending { it.lastModified() }?.take(100)?.forEach { f ->
+                    if (out.none { it.name == f.name }) {
+                        out.add(
+                            DeviceFileItem(
+                                name = f.name,
+                                uriString = Uri.fromFile(f).toString(),
+                                mimeType = mimeForName(f.name),
+                                sizeBytes = f.length(),
+                                source = "App folder"
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -129,7 +136,7 @@ object DeviceFiles {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Jarvis")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/ARU")
             }
             val uri = context.contentResolver.insert(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
@@ -137,7 +144,7 @@ object DeviceFiles {
             context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
             return uri.toString()
         }
-        val dir = File(context.getExternalFilesDir(null), "Jarvis")
+        val dir = File(context.getExternalFilesDir(null), "ARU")
         dir.mkdirs()
         val f = File(dir, fileName)
         f.writeBytes(bytes)
@@ -150,7 +157,7 @@ object DeviceFiles {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/Jarvis")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/ARU")
             }
             val uri = context.contentResolver.insert(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values
@@ -158,7 +165,7 @@ object DeviceFiles {
             context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
             return uri.toString()
         }
-        val dir = File(context.getExternalFilesDir(null), "Jarvis")
+        val dir = File(context.getExternalFilesDir(null), "ARU")
         dir.mkdirs()
         val f = File(dir, fileName)
         f.writeBytes(bytes)

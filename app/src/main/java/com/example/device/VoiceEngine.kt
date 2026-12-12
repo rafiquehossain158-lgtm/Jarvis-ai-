@@ -223,8 +223,10 @@ class VoiceEngine(private val context: Context) {
     private fun prepareForSpeech(text: String): String {
         var t = text
         if (t.any { it in '\u0980'..'\u09FF' }) {
-            t = t.replace("J.A.R.V.I.S.", "জার্ভিস", ignoreCase = true)
-                .replace("JARVIS", "জার্ভিস", ignoreCase = true)
+            t = t.replace("J.A.R.V.I.S.", "আরু", ignoreCase = true)
+                .replace("JARVIS", "আরু", ignoreCase = true)
+                // Word-boundary only: the short name "aru" must not be replaced inside other words.
+                t = Regex("\\bARU\\b", RegexOption.IGNORE_CASE).replace(t, "আরু")
         }
         t = t.replace("%", " শতাংশ ")
             .replace("&", " এবং ")

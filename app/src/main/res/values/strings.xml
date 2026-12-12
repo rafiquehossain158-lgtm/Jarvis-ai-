@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Jarvis AI</string>
-    <string name="reminder_channel_name">Jarvis Reminders</string>
-    <string name="reminder_channel_description">Scheduled alerts and reminders created by Jarvis AI</string>
+    <string name="app_name">ARU</string>
+    <string name="reminder_channel_name">ARU Reminders</string>
+    <string name="reminder_channel_description">Scheduled alerts and reminders created by ARU</string>
 </resources>

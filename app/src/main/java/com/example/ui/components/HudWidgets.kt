@@ -248,7 +248,7 @@ fun ChatMessageCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isUser) "YOU" else "J.A.R.V.I.S.",
+                    text = if (isUser) "YOU" else "ARU",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, shadow = textShadow),
                     color = accent
                 )

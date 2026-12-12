@@ -251,7 +251,7 @@ fun ImageEditScreen(
     fun launchCamera() {
         runCatching {
             val dir = File(context.cacheDir, "camera").apply { mkdirs() }
-            val file = File(dir, "jarvis_camera_${System.currentTimeMillis()}.jpg")
+            val file = File(dir, "aru_camera_${System.currentTimeMillis()}.jpg")
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             pendingCameraUri = uri
             cameraLauncher.launch(uri)
@@ -844,9 +844,9 @@ fun ImageEditScreen(
 
                     Text(
                         text = if (bn)
-                            "এডিট করা ছবি Pictures/Jarvis-এ সেভ হয়েছে — Gallery অ্যাপে দেখতে পারবেন। Provider: ${successState.providerLabel}"
+                            "এডিট করা ছবি Pictures/ARU-এ সেভ হয়েছে — Gallery অ্যাপে দেখতে পারবেন। Provider: ${successState.providerLabel}"
                         else
-                            "Edited image saved to Pictures/Jarvis — open it in Gallery. Provider: ${successState.providerLabel}",
+                            "Edited image saved to Pictures/ARU — open it in Gallery. Provider: ${successState.providerLabel}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp)
@@ -857,9 +857,9 @@ fun ImageEditScreen(
                         Button(
                             onClick = {
                                 if (successState.isPng) {
-                                    pngDownloadLauncher.launch("jarvis_edit_${System.currentTimeMillis()}.png")
+                                    pngDownloadLauncher.launch("aru_edit_${System.currentTimeMillis()}.png")
                                 } else {
-                                    downloadLauncher.launch("jarvis_edit_${System.currentTimeMillis()}.jpg")
+                                    downloadLauncher.launch("aru_edit_${System.currentTimeMillis()}.jpg")
                                 }
                             },
                             modifier = Modifier.weight(1f).testTag("edit_download")

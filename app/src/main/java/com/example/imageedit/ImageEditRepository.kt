@@ -112,7 +112,7 @@ class ImageEditRepository(private val appContext: Context) {
                         val bytes = FreeImageEditProviders.CloudflareFreeProvider.edit(config, prompt, uploadBytes)
                         if (bytes.isEmpty()) throw FreeImageEditProviders.ProviderException.Failed("Empty image returned.")
                         val saved = DeviceFiles.saveImageBytes(
-                            appContext, bytes, "jarvis_free_edit_" + System.currentTimeMillis() + ".jpg"
+                            appContext, bytes, "aru_free_edit_" + System.currentTimeMillis() + ".jpg"
                         )
                         return@withContext EditOutcome(bytes, saved, config.provider, isPng = false, providerStatuses = statuses.toList())
                     } catch (e: FreeImageEditProviders.ProviderException.QuotaExhausted) {
@@ -155,7 +155,7 @@ class ImageEditRepository(private val appContext: Context) {
 
     /** Saves another gallery copy of an AI result. */
     suspend fun saveToGallery(bytes: ByteArray): String = withContext(Dispatchers.IO) {
-        DeviceFiles.saveImageBytes(appContext, bytes, "jarvis_free_edit_" + System.currentTimeMillis() + ".jpg")
+        DeviceFiles.saveImageBytes(appContext, bytes, "aru_free_edit_" + System.currentTimeMillis() + ".jpg")
     }
 
     // ----------------------------------------------------------------------

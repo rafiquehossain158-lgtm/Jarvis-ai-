@@ -12,9 +12,12 @@ object WakeWordText {
 
     // Word-boundary-ish list: whole tokens only, so "jarvis" inside another word is untouched.
     private val wakeTokens = listOf(
+        "hey aru", "ok aru", "okay aru",
         "hey jarvis", "ok jarvis", "okay jarvis",
         "hey jarwis", "ok jarwis",
+        "হে আরু", "হেই আরু", "আরু",
         "হে জার্ভিস", "হেই জার্ভিস", "হে জারভিস", "হেই জারভিস", "জার্ভিস",
+        "हे आरु", "आरु",
         "हे जार्विस", "हे जारविस", "जार्विस", "जारविस"
     )
 

@@ -92,9 +92,9 @@ class Toolbox(
                         confirm = ConfirmText(
                             tr("সংবেদনশীল ক্লিক", "संवेदनशील क्लिक", "Sensitive click"),
                             tr(
-                                "জার্ভিস এই বোতামে ক্লিক করতে চায়: \"${el.label}\"\nসাইট: ${browser.state.value.url.take(80)}",
-                                "जार्विस इस बटन पर क्लिक करना चाहता है: \"${el.label}\"\nसाइट: ${browser.state.value.url.take(80)}",
-                                "Jarvis wants to click: \"${el.label}\"\nSite: ${browser.state.value.url.take(80)}"
+                                "আরু এই বোতামে ক্লিক করতে চায়: \"${el.label}\"\nসাইট: ${browser.state.value.url.take(80)}",
+                                "आरु इस बटन पर क्लिक करना चाहता है: \"${el.label}\"\nसाइट: ${browser.state.value.url.take(80)}",
+                                "ARU wants to click: \"${el.label}\"\nSite: ${browser.state.value.url.take(80)}"
                             ),
                             Risk.HIGH
                         )
@@ -125,11 +125,11 @@ class Toolbox(
                                 confirm = ConfirmText(
                                     tr("ফর্মে তথ্য দেওয়া হবে", "फ़ॉर्म में जानकारी भरी जाएगी", "Fill in a form"),
                                     tr(
-                                        "জার্ভিস \"${el.label.ifBlank { el.tag }}\" ঘরে লিখতে চায়: \"${text.take(80)}\"" +
+                                        "আরু \"${el.label.ifBlank { el.tag }}\" ঘরে লিখতে চায়: \"${text.take(80)}\"" +
                                             if (a.optBoolean("submit", false)) "\nএরপর ফর্ম সাবমিট হবে।" else "",
-                                        "जार्विस \"${el.label.ifBlank { el.tag }}\" में लिखना चाहता है: \"${text.take(80)}\"" +
+                                        "आरु \"${el.label.ifBlank { el.tag }}\" में लिखना चाहता है: \"${text.take(80)}\"" +
                                             if (a.optBoolean("submit", false)) "\nफिर फ़ॉर्म सबमिट होगा।" else "",
-                                        "Jarvis wants to type into \"${el.label.ifBlank { el.tag }}\": \"${text.take(80)}\"" +
+                                        "ARU wants to type into \"${el.label.ifBlank { el.tag }}\": \"${text.take(80)}\"" +
                                             if (a.optBoolean("submit", false)) "\nThen the form will be submitted." else ""
                                     ),
                                     Risk.MEDIUM

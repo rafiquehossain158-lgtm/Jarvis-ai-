@@ -212,7 +212,7 @@ class JarvisViewModel(
         }
 
         override suspend fun scheduleReminder(title: String, minutes: Int): String {
-            val clean = title.ifBlank { "Jarvis Reminder" }
+            val clean = title.ifBlank { "ARU Reminder" }
             val triggerAt = System.currentTimeMillis() + minutes.coerceAtLeast(1) * 60_000L
             val id = repository.addReminder(clean, triggerAt)
             reminderScheduler.scheduleReminder(id, clean, triggerAt)
@@ -682,7 +682,7 @@ class JarvisViewModel(
 
     fun createAlarm(hour: Int, minute: Int, label: String, syncSystemClock: Boolean) {
         viewModelScope.launch {
-            val cleanLabel = label.ifBlank { "Jarvis Alarm" }
+            val cleanLabel = label.ifBlank { "ARU Alarm" }
             repository.addAlarm(hour, minute, cleanLabel)
             if (syncSystemClock) {
                 val launched = reminderScheduler.launchSystemAlarmIntent(hour, minute, cleanLabel)
@@ -774,8 +774,8 @@ class JarvisViewModel(
             val s = settings.value.copy(continuousListening = enabled)
             syncContinuousListening(s)
             _events.tryEmit(
-                if (enabled) "Continuous Listening on — just speak, no Hey Jarvis needed."
-                else "Continuous Listening off — use the mic button or Hey Jarvis."
+                if (enabled) "Continuous Listening on — just speak, no Hey ARU needed."
+                else "Continuous Listening off — use the mic button or Hey ARU."
             )
         }
     }
@@ -790,9 +790,9 @@ class JarvisViewModel(
 
     fun testVoice() {
         val sample = when (settings.value.language) {
-            AppLanguage.ENGLISH -> "J.A.R.V.I.S. acoustic systems calibrated and standing by."
-            AppLanguage.BENGALI -> "জার্ভিস ভয়েস সিস্টেম সক্রিয় এবং প্রস্তুত।"
-            AppLanguage.HINDI -> "जार्विस वॉयस सिस्टम तैयार है।"
+            AppLanguage.ENGLISH -> "ARU acoustic systems calibrated and standing by."
+            AppLanguage.BENGALI -> "আরু ভয়েস সিস্টেম সক্রিয় এবং প্রস্তুত।"
+            AppLanguage.HINDI -> "आरु वॉयस सिस्टम तैयार है।"
         }
         voiceEngine.speak(sample)
     }
@@ -884,11 +884,11 @@ class JarvisViewModel(
                         PollinationsImageProvider.generate(styledPrompt, w, h)
                     }
                 }
-                val fileName = "jarvis_" + System.currentTimeMillis() + ".jpg"
+                val fileName = "aru_" + System.currentTimeMillis() + ".jpg"
                 val uri = withContext(Dispatchers.IO) { DeviceFiles.saveImageBytes(appContext, bytes, fileName) }
                 _generatedImageUri.value = uri
                 refreshImageHistory()
-                _events.tryEmit("Image saved to Pictures/Jarvis.")
+                _events.tryEmit("Image saved to Pictures/ARU.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -951,10 +951,10 @@ class JarvisViewModel(
                         onProgress = { _videoProgress.value = it }
                     )
                 }
-                val fileName = "jarvis_video_" + System.currentTimeMillis() + ".mp4"
+                val fileName = "aru_video_" + System.currentTimeMillis() + ".mp4"
                 val uri = withContext(Dispatchers.IO) { DeviceFiles.saveVideoBytes(appContext, bytes, fileName) }
                 _generatedVideoUri.value = uri
-                _events.tryEmit("Video saved to Movies/Jarvis.")
+                _events.tryEmit("Video saved to Movies/ARU.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -986,7 +986,7 @@ class JarvisViewModel(
             _brightnessPercent.value = PhoneAutomation.brightnessPercent(appContext)
         } else {
             PhoneAutomation.openBrightnessPermissionSettings(appContext)
-            _events.tryEmit("Allow 'Modify system settings' for Jarvis, then move the brightness slider again.")
+            _events.tryEmit("Allow 'Modify system settings' for ARU, then move the brightness slider again.")
         }
     }
 

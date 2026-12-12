@@ -226,7 +226,7 @@ fun ImageCreatorScreen(
                     }
                 }
                 Text(
-                    text = if (bn) "ছবি তৈরি হলে Pictures/Jarvis ফোল্ডারে সেভ হবে।" else "Generated images are saved to Pictures/Jarvis.",
+                    text = if (bn) "ছবি তৈরি হলে Pictures/ARU ফোল্ডারে সেভ হবে।" else "Generated images are saved to Pictures/ARU.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp)
@@ -267,7 +267,7 @@ fun ImageCreatorScreen(
 
             if (historyUris.isNotEmpty()) {
                 HudPanel(modifier = Modifier.fillMaxWidth()) {
-                    JarvisSectionLabel(if (bn) "ছবির হিস্ট্রি (Pictures/Jarvis)" else "Image History (Pictures/Jarvis)", accent)
+                    JarvisSectionLabel(if (bn) "ছবির হিস্ট্রি (Pictures/ARU)" else "Image History (Pictures/ARU)", accent)
                     Text(
                         text = if (bn) "সর্বশেষ ${historyUris.size}টি ছবি — গ্যালারিতে দেখতে পাবেন।" else "Latest ${historyUris.size} images — open them in your Gallery app.",
                         style = MaterialTheme.typography.bodySmall,

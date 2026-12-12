@@ -230,7 +230,7 @@ class WakeWordService : Service() {
         )
         val n = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Jarvis")
+            .setContentTitle("ARU")
             .setContentText(command.take(60))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -273,7 +273,7 @@ class WakeWordService : Service() {
         )
         val n = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Jarvis")
+            .setContentTitle("ARU")
             .setContentText("Tap to talk")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -295,7 +295,7 @@ class WakeWordService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Jarvis wake word", NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel(CHANNEL_ID, "ARU wake word", NotificationManager.IMPORTANCE_HIGH)
             )
         }
     }
@@ -313,8 +313,8 @@ class WakeWordService : Service() {
         // services on Android. Text follows the mode once settings are loaded.
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Jarvis microphone active")
-            .setContentText("Say anything — just speak. Tap to open Jarvis.")
+            .setContentTitle("ARU microphone active")
+            .setContentText("Say anything — just speak. Tap to open ARU.")
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -326,9 +326,9 @@ class WakeWordService : Service() {
 
     private fun updateNotificationForMode() {
         val text = if (continuousMode) {
-            "Continuous Listening on — just speak, no Hey Jarvis needed."
+            "Continuous Listening on — just speak, no Hey ARU needed."
         } else {
-            "Say \"Hey Jarvis\" to wake me"
+            "Say \"Hey ARU\" to wake me"
         }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
@@ -340,7 +340,7 @@ class WakeWordService : Service() {
         )
         val n = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Jarvis microphone active")
+            .setContentTitle("ARU microphone active")
             .setContentText(text)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -368,7 +368,7 @@ class WakeWordService : Service() {
         const val ACTION_STOP = "com.example.device.WAKE_STOP"
         const val EXTRA_WAKE = "jarvis_wake"
         const val EXTRA_COMMAND = "jarvis_command"
-        private val WAKE_WORDS = listOf("jarvis", "jarwis", "jarvish", "জার্ভিস", "জারভিস")
+        private val WAKE_WORDS = listOf("aru", "jarvis", "jarwis", "jarvish", "আরু", "आरु", "জার্ভিস", "জারভিস")
 
         @Volatile
         var appInForeground: Boolean = false

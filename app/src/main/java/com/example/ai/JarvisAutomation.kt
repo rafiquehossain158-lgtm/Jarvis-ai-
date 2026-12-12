@@ -132,7 +132,7 @@ object JarvisAutomation {
         sb.append("[ACTION:CALENDAR|title|yyyy-MM-dd HH:mm|duration in minutes|place or empty] opens a prefilled calendar event. Work out relative dates from the current date given in your instructions.\n")
         sb.append("[ACTION:SAVE_FILE|filename.ext] saves a document or code file. First write the FULL content inside ONE fenced block (three backticks), then the tag.\n")
         sb.append("[ACTION:SAVE_PDF|filename.pdf] same, but saved as a PDF (plain text or simple markdown inside the fenced block).\n")
-        sb.append("[ACTION:LIST_FILES] lists the files Jarvis saved.\n")
+        sb.append("[ACTION:LIST_FILES] lists the files ARU saved.\n")
         sb.append("When you write a document, report or code, put all of it inside one fenced block and say only one short sentence outside it, because text outside the block is read aloud and the block is not.\n")
         sb.append("For reports, research summaries, business or sales analysis, price comparison and daily plans, write clear, useful answers from the facts the user gave and from search. Never invent numbers or sources.\n")
         sb.append("Be honest: you cannot click inside websites, fill online forms, read the inbox, send an email, pay, or complete a purchase by yourself, and you cannot create images yet. Say that briefly and give the next step the user can take.\n")
@@ -211,7 +211,7 @@ object JarvisAutomation {
         }
 
         // English: "remember that ..." / "remember ..."
-        val engRemember = Regex("^(?:jarvis[,\\s]+)?remember(?:\\s+that)?[:,\\s]+(.{3,})$", RegexOption.IGNORE_CASE)
+        val engRemember = Regex("^(?:(?:jarvis|aru)[,\\s]+)?remember(?:\\s+that)?[:,\\s]+(.{3,})$", RegexOption.IGNORE_CASE)
             .find(t)
         if (engRemember != null) {
             return JarvisAction.Automation("MEMORY_SAVE", listOf(engRemember.groupValues[1].trim()))
@@ -219,7 +219,7 @@ object JarvisAutomation {
         val remPhrase = rememberPhrases.firstOrNull { lower.contains(it) }
         if (remPhrase != null) {
             val fact = t.replace(remPhrase, " ", ignoreCase = true)
-                .replace(Regex("(?i)জার্ভিস"), " ")
+                .replace(Regex("(?i)জার্ভিস|আরু"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()
                 .trim(',', '.', '।', ':', '-', ' ')
@@ -228,7 +228,7 @@ object JarvisAutomation {
             }
         }
 
-        val engForget = Regex("^(?:jarvis[,\\s]+)?forget(?:\\s+that|\\s+about)?[:,\\s]+(.{2,})$", RegexOption.IGNORE_CASE)
+        val engForget = Regex("^(?:(?:jarvis|aru)[,\\s]+)?forget(?:\\s+that|\\s+about)?[:,\\s]+(.{2,})$", RegexOption.IGNORE_CASE)
             .find(t)
         if (engForget != null) {
             return JarvisAction.Automation("MEMORY_FORGET", listOf(engForget.groupValues[1].trim()))
@@ -236,7 +236,7 @@ object JarvisAutomation {
         val forgetPhrase = forgetPhrases.firstOrNull { lower.contains(it) }
         if (forgetPhrase != null) {
             val key = t.replace(forgetPhrase, " ", ignoreCase = true)
-                .replace(Regex("(?i)জার্ভিস"), " ")
+                .replace(Regex("(?i)জার্ভিস|আরু"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()
                 .trim(',', '.', '।', ':', '-', ' ')
@@ -341,7 +341,7 @@ object JarvisAutomation {
                     }
                 }
                 "CALENDAR" -> {
-                    val title = a.getOrNull(0).orEmpty().ifBlank { "Jarvis Event" }
+                    val title = a.getOrNull(0).orEmpty().ifBlank { "ARU Event" }
                     val start = parseDateTime(a.getOrNull(1).orEmpty())
                     val minutes = a.getOrNull(2)?.trim()?.toIntOrNull()?.coerceIn(5, 1440) ?: 60
                     val place = a.getOrNull(3).orEmpty().trim()
@@ -367,9 +367,9 @@ object JarvisAutomation {
                     AutomationResult(
                         "FILES",
                         if (names.isEmpty()) {
-                            tr(language, "Jarvis এর ফোল্ডারে এখনো কোনো ফাইল নেই।", "Jarvis के फ़ोल्डर में अभी कोई फ़ाइल नहीं है।", "There are no Jarvis files yet.")
+                            tr(language, "ARU এর ফোল্ডারে এখনো কোনো ফাইল নেই।", "ARU के फ़ोल्डर में अभी कोई फ़ाइल नहीं है।", "There are no ARU files yet.")
                         } else {
-                            tr(language, "Download/Jarvis এ আছে: ", "Download/Jarvis में है: ", "In Download/Jarvis: ") + names.joinToString(", ")
+                            tr(language, "Download/ARU এ আছে: ", "Download/ARU में है: ", "In Download/ARU: ") + names.joinToString(", ")
                         },
                         appendToReply = true
                     )
@@ -427,7 +427,7 @@ object JarvisAutomation {
         var n = raw.trim()
             .replace(Regex("[^A-Za-z0-9\\u0980-\\u09FF._ -]"), "_")
             .trim('.', ' ', '_')
-        if (n.isEmpty()) n = "jarvis_" + System.currentTimeMillis()
+        if (n.isEmpty()) n = "aru_" + System.currentTimeMillis()
         if (!n.contains('.')) n = n + "." + defaultExt
         return n.take(80)
     }
@@ -468,16 +468,16 @@ object JarvisAutomation {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeFor(name))
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Jarvis")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/ARU")
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("could not create file")
             resolver.openOutputStream(uri)?.use { it.write(bytes) }
             openUri = uri
-            shownPath = "Download/Jarvis/" + name
+            shownPath = "Download/ARU/" + name
         } else {
-            val dir = File(context.getExternalFilesDir(null), "Jarvis")
+            val dir = File(context.getExternalFilesDir(null), "ARU")
             dir.mkdirs()
             val f = File(dir, name)
             f.writeBytes(bytes)
@@ -505,24 +505,29 @@ object JarvisAutomation {
     private fun listFiles(context: Context): List<String> {
         val names = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val cursor = context.contentResolver.query(
-                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
-                MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?",
-                arrayOf("Download/Jarvis%"),
-                MediaStore.MediaColumns.DATE_ADDED + " DESC"
-            )
-            cursor?.use { c ->
-                while (c.moveToNext() && names.size < 15) {
-                    c.getString(0)?.let { names.add(it) }
+            // Current ARU folder first; legacy Jarvis folder kept so older
+            // saved files remain listed after the rename.
+            for (pattern in listOf("Download/ARU%", "Download/Jarvis%")) {
+                val cursor = context.contentResolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+                    MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?",
+                    arrayOf(pattern),
+                    MediaStore.MediaColumns.DATE_ADDED + " DESC"
+                )
+                cursor?.use { c ->
+                    while (c.moveToNext() && names.size < 15) {
+                        c.getString(0)?.let { if (it !in names) names.add(it) }
+                    }
                 }
             }
         } else {
-            File(context.getExternalFilesDir(null), "Jarvis")
-                .listFiles()
-                ?.sortedByDescending { it.lastModified() }
-                ?.take(15)
-                ?.forEach { names.add(it.name) }
+            for (folderName in listOf("ARU", "Jarvis")) {
+                File(context.getExternalFilesDir(null), folderName)
+                    .listFiles()
+                    ?.sortedByDescending { it.lastModified() }
+                    ?.forEach { if (names.size < 15 && it.name !in names) names.add(it.name) }
+            }
         }
         return names
     }

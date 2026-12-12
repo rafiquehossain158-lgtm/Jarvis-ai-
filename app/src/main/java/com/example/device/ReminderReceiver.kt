@@ -14,7 +14,7 @@ import com.example.R
 class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val title = intent.getStringExtra(EXTRA_REMINDER_TITLE) ?: "Jarvis Reminder"
+        val title = intent.getStringExtra(EXTRA_REMINDER_TITLE) ?: "ARU Reminder"
         val reminderId = intent.getLongExtra(EXTRA_REMINDER_ID, System.currentTimeMillis()).toInt()
 
         ensureChannel(context)
@@ -31,7 +31,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("J.A.R.V.I.S. Reminder")
+            .setContentTitle("ARU Reminder")
             .setContentText(title)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

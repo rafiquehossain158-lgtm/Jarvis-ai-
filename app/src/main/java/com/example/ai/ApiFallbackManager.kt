@@ -26,7 +26,7 @@ object ApiFallbackManager {
     suspend fun generateWithFallback(
         prompt: String,
         rawApiKeys: String,
-        systemInstruction: String = "You are JARVIS, a helpful AI assistant. Reply concisely in the user's language (Bangla or English). Address the user as Sir."
+        systemInstruction: String = "You are ARU, a helpful AI assistant. Reply concisely in the user's language (Bangla or English). Address the user as Sir."
     ): String = withContext(Dispatchers.IO) {
         // FINAL BILLING SAFETY: Gemini cloud blocked → local offline fallback, no request.
         if (PaidApiGuard.GEMINI_CLOUD_BLOCKED) {
@@ -149,8 +149,8 @@ object ApiFallbackManager {
         val dateNow = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
 
         return when {
-            q.contains("হ্যালো") || q.contains("hello") || q.contains("hi") || q.contains("জাভস") || q.contains("jarvis") ->
-                "হ্যালো স্যার, জার্ভিস অনলাইন আছে। বর্তমানে এপিআই ফ্রি কোটা সীমা পূর্ণ থাকায় লোকাল মোডে আছি—টর্চ, কল, অ্যাপ ওপেন, সময় বা রিমাইন্ডার কমান্ড ব্যবহার করতে পারেন।"
+            q.contains("হ্যালো") || q.contains("hello") || q.contains("hi") || q.contains("জাভস") || q.contains("jarvis") || q.contains("আরু") || q.contains("aru") ->
+                "হ্যালো স্যার, আরু অনলাইন আছে। বর্তমানে এপিআই ফ্রি কোটা সীমা পূর্ণ থাকায় লোকাল মোডে আছি—টর্চ, কল, অ্যাপ ওপেন, সময় বা রিমাইন্ডার কমান্ড ব্যবহার করতে পারেন।"
 
             q.contains("সময়") || q.contains("কয়টা") || q.contains("time") ->
                 "স্যার, এখন সময় $timeNow।"

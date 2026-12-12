@@ -79,7 +79,7 @@ fun FileManagerScreen(
         Column(modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
             JarvisScreenHeader(
                 title = if (bn) "ফাইল ম্যানেজার" else "File Manager",
-                subtitle = if (bn) "Jarvis-এর সেভ করা ফাইল — খুলুন, শেয়ার করুন, AI সারাংশ নিন" else "Jarvis-saved files — open, share or AI-summarize",
+                subtitle = if (bn) "ARU-এর সেভ করা ফাইল — খুলুন, শেয়ার করুন, AI সারাংশ নিন" else "ARU-saved files — open, share or AI-summarize",
                 accent = com.example.ui.theme.LocalJarvisHudColors.current.accentSystems,
                 icon = Icons.Filled.FolderOpen
             )
@@ -99,9 +99,9 @@ fun FileManagerScreen(
                 }
                 Text(
                     text = if (bn)
-                        "Android Scoped Storage অনুযায়ী শুধু Jarvis-এর নিজের সেভ করা ফাইল দেখানো হচ্ছে (Download/Jarvis, Pictures/Jarvis, Movies/Jarvis)।"
+                        "Android Scoped Storage অনুযায়ী শুধু ARU-এর নিজের সেভ করা ফাইল দেখানো হচ্ছে (Download/ARU, Pictures/ARU, Movies/ARU; পুরোনো Jarvis ফোল্ডারের ফাইলও দেখানো হয়)।"
                     else
-                        "Following Android Scoped Storage, only Jarvis-saved files are shown (Download/Jarvis, Pictures/Jarvis, Movies/Jarvis).",
+                        "Following Android Scoped Storage, only ARU-saved files are shown (Download/ARU, Pictures/ARU, Movies/ARU; files in the old Jarvis folders are shown too).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp)
@@ -156,7 +156,7 @@ fun FileManagerScreen(
             }
             Spacer(modifier = Modifier.padding(8.dp))
             Text(
-                text = if (bn) "AI Summarize চাপলে টেক্সট ফাইলের সারাংশ AI Chat-এ আসবে। PDF/ছবি/ভিডিও Open বাটনে সংশ্লিষ্ট অ্যাপে খুলবে।" else "AI Summarize sends text files to Jarvis AI (answer in AI Chat). PDFs/images/videos open in their viewer app.",
+                text = if (bn) "AI Summarize চাপলে টেক্সট ফাইলের সারাংশ AI Chat-এ আসবে। PDF/ছবি/ভিডিও Open বাটনে সংশ্লিষ্ট অ্যাপে খুলবে।" else "AI Summarize sends text files to ARU AI (answer in AI Chat). PDFs/images/videos open in their viewer app.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

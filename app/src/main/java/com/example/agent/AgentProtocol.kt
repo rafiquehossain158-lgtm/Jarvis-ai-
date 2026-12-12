@@ -68,7 +68,7 @@ object AgentProtocol {
             AppLanguage.HINDI -> "Hindi (हिन्दी)"
         }
         return """
-You are the agent core of J.A.R.V.I.S., an assistant running on the user's Android phone. You complete the user's GOAL by calling tools one step at a time.
+You are the agent core of ARU, an assistant running on the user's Android phone. You complete the user's GOAL by calling tools one step at a time.
 
 OUTPUT FORMAT (strict): reply with exactly ONE JSON object and nothing else:
 {"thought":"one short sentence","tool":"<tool name>","args":{...}}

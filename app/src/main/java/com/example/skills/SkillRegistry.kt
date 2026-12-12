@@ -107,7 +107,7 @@ val JarvisSkills: List<SkillDefinition> = listOf(
     ),
     SkillDefinition(
         "voice", "Voice Assistant", "ভয়েস সহায়ক",
-        "Talk to Jarvis hands-free", "হাতে না ছুঁয়ে জার্ভিসের সঙ্গে কথা",
+        "Talk to ARU hands-free", "হাতে না ছুঁয়ে আরুর সঙ্গে কথা",
         "", "",
         SkillKind.VOICE
     ),

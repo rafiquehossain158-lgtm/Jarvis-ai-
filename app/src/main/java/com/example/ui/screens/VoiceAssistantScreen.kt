@@ -157,9 +157,9 @@ fun VoiceAssistantScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = if (bn)
-                        "Continuous বন্ধ থাকলে ব্যাকগ্রাউন্ডে শুধু “Hey Jarvis” বললেই জাগবে (Wake Word মোড)। Continuous চালু থাকলে সরাসরি যেকোনো কথা বললেই উত্তর আসবে, আর ব্যাকগ্রাউন্ডে Foreground Service-এর দৃশ্যমান মাইক্রোফোন নোটিফিকেশন থাকবে।"
+                        "Continuous বন্ধ থাকলে ব্যাকগ্রাউন্ডে শুধু “Hey ARU” বললেই জাগবে (Wake Word মোড)। Continuous চালু থাকলে সরাসরি যেকোনো কথা বললেই উত্তর আসবে, আর ব্যাকগ্রাউন্ডে Foreground Service-এর দৃশ্যমান মাইক্রোফোন নোটিফিকেশন থাকবে।"
                     else
-                        "With Continuous OFF, the background service wakes only on \"Hey Jarvis\" (Wake-Word mode). With Continuous ON, any direct speech is answered, and a visible microphone notification stays in the background.",
+                        "With Continuous OFF, the background service wakes only on \"Hey ARU\" (Wake-Word mode). With Continuous ON, any direct speech is answered, and a visible microphone notification stays in the background.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

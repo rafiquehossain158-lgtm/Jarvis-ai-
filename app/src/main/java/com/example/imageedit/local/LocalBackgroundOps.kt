@@ -228,12 +228,12 @@ object LocalBackgroundOps {
     fun saveToGallery(context: Context, bytes: ByteArray, png: Boolean): String {
         val mime = if (png) "image/png" else "image/jpeg"
         val ext = if (png) "png" else "jpg"
-        val fileName = "jarvis_local_edit_" + System.currentTimeMillis() + "." + ext
+        val fileName = "aru_local_edit_" + System.currentTimeMillis() + "." + ext
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Jarvis")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/ARU")
             }
             val uri = context.contentResolver.insert(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
@@ -242,7 +242,7 @@ object LocalBackgroundOps {
                 ?: throw LocalImageOps.LocalEditException("Gallery-তে ছবি লেখা যায়নি।")
             return uri.toString()
         }
-        val dir = File(context.getExternalFilesDir(null), "Jarvis")
+        val dir = File(context.getExternalFilesDir(null), "ARU")
         dir.mkdirs()
         val f = File(dir, fileName)
         f.writeBytes(bytes)

@@ -106,7 +106,7 @@ object CommandParser {
                 return JarvisAction.SetAlarm(
                     hour = parsedTime.first,
                     minute = parsedTime.second,
-                    label = "Jarvis Alarm"
+                    label = "ARU Alarm"
                 )
             }
         }
@@ -122,7 +122,7 @@ object CommandParser {
                 .replace(Regex("(?i)remind me(\\s+to)?"), "")
                 .replace(Regex("(?i)\\bin\\s+\\d+\\s*(min|mins|minute|minutes|hr|hour|hours)"), "")
                 .trim()
-                .ifEmpty { "Jarvis Reminder" }
+                .ifEmpty { "ARU Reminder" }
             return JarvisAction.CreateReminder(title = title, delayMinutes = minutes)
         }
 
@@ -169,19 +169,19 @@ object CommandParser {
         val parts = payload.split("|").map { it.trim() }
         val action = when (parts.firstOrNull()?.uppercase()) {
             "NOTE" -> {
-                val title = parts.getOrNull(1).orEmpty().ifBlank { "Jarvis Note" }
+                val title = parts.getOrNull(1).orEmpty().ifBlank { "ARU Note" }
                 val content = parts.getOrNull(2).orEmpty().ifBlank { title }
                 JarvisAction.CreateNote(title, content)
             }
             "REMINDER" -> {
-                val title = parts.getOrNull(1).orEmpty().ifBlank { "Jarvis Reminder" }
+                val title = parts.getOrNull(1).orEmpty().ifBlank { "ARU Reminder" }
                 val mins = parts.getOrNull(2)?.toIntOrNull()?.coerceIn(1, 10080) ?: 15
                 JarvisAction.CreateReminder(title, mins)
             }
             "ALARM" -> {
                 val hour = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 23) ?: 7
                 val minute = parts.getOrNull(2)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
-                val label = parts.getOrNull(3).orEmpty().ifBlank { "Jarvis Alarm" }
+                val label = parts.getOrNull(3).orEmpty().ifBlank { "ARU Alarm" }
                 JarvisAction.SetAlarm(hour, minute, label)
             }
             "CAMERA" -> JarvisAction.OpenCamera

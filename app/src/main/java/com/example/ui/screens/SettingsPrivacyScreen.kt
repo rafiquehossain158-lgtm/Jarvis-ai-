@@ -194,7 +194,7 @@ fun SettingsPrivacyScreen(
                     SectionTitle(Icons.Default.Mic, "ElevenLabs Voice (optional)")
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "⛔ Paid API disabled (FREE policy): ElevenLabs-এ কোনো request পাঠানো হয় না। সংরক্ষিত key অক্ষত আছে; Jarvis ডিভাইসের ফ্রি TTS ভয়েস ব্যবহার করে। Paid API disabled — device TTS (free) is used instead.",
+                        text = "⛔ Paid API disabled (FREE policy): ElevenLabs-এ কোনো request পাঠানো হয় না। সংরক্ষিত key অক্ষত আছে; ARU ডিভাইসের ফ্রি TTS ভয়েস ব্যবহার করে। Paid API disabled — device TTS (free) is used instead.",
                         style = MaterialTheme.typography.bodySmall,
                         color = glow
                     )

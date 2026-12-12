@@ -229,7 +229,7 @@ fun ArcReactorCore(
     Column(
         modifier = modifier
             .width(220.dp)
-            .semantics { contentDescription = "Jarvis status: $statusLabel" },
+            .semantics { contentDescription = "ARU status: $statusLabel" },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.height(topSpace))

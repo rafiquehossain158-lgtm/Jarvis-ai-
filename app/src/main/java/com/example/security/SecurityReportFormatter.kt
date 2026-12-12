@@ -129,9 +129,9 @@ object SecurityReportFormatter {
     }
 
     private fun scopeNote(report: SecurityReport, lang: AppLanguage): String = when (lang) {
-        AppLanguage.ENGLISH -> "Scope: ${report.scannedApps} user apps visible to Jarvis. This is a settings and permissions audit, not a virus scanner."
-        AppLanguage.BENGALI -> "পরিসর: জার্ভিস ${report.scannedApps}টি ইউজার অ্যাপ দেখতে পেয়েছে। এটি সেটিংস ও পারমিশন অডিট, ভাইরাস স্ক্যানার নয়।"
-        AppLanguage.HINDI -> "दायरा: जार्विस को ${report.scannedApps} यूज़र ऐप दिखे। यह सेटिंग्स व अनुमतियों की जाँच है, वायरस स्कैनर नहीं।"
+        AppLanguage.ENGLISH -> "Scope: ${report.scannedApps} user apps visible to ARU. This is a settings and permissions audit, not a virus scanner."
+        AppLanguage.BENGALI -> "পরিসর: আরু ${report.scannedApps}টি ইউজার অ্যাপ দেখতে পেয়েছে। এটি সেটিংস ও পারমিশন অডিট, ভাইরাস স্ক্যানার নয়।"
+        AppLanguage.HINDI -> "दायरा: आरु को ${report.scannedApps} यूज़र ऐप दिखे। यह सेटिंग्स व अनुमतियों की जाँच है, वायरस स्कैनर नहीं।"
     }
 
     /**

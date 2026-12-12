@@ -191,7 +191,7 @@ fun VideoCreatorScreen(
                     Text(if (busy) (if (bn) "তৈরি হচ্ছে…" else "Generating…") else if (bn) "ভিডিও তৈরি করুন" else "Generate Video")
                 }
                 Text(
-                    text = if (bn) "ভিডিও তৈরি হলে Movies/Jarvis ফোল্ডারে সেভ হবে।" else "Generated videos are saved to Movies/Jarvis.",
+                    text = if (bn) "ভিডিও তৈরি হলে Movies/ARU ফোল্ডারে সেভ হবে।" else "Generated videos are saved to Movies/ARU.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp)

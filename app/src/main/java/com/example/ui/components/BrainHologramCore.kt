@@ -195,7 +195,7 @@ fun BrainHologramCore(
         Box(
             modifier = Modifier
                 .size(coreSize)
-                .semantics { contentDescription = "Jarvis AI Brain: $statusLabel" },
+                .semantics { contentDescription = "ARU Brain: $statusLabel" },
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {

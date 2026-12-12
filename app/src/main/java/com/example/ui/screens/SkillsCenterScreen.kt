@@ -211,7 +211,7 @@ fun SkillDetailScreen(
                     if (busy) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                            Text(if (bn) "Jarvis ভাবছে…" else "Jarvis is thinking…")
+                            Text(if (bn) "ARU ভাবছে…" else "ARU is thinking…")
                         }
                     } else if (latestAnswer.isNotBlank()) {
                         Text(latestAnswer, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)

@@ -122,7 +122,7 @@ class ImageEditViewModel(application: Application) : AndroidViewModel(applicatio
                     isPng = outcome.isPng,
                     isLocal = false
                 )
-                _savedNotice.value = "Edited image saved to Pictures/Jarvis (Gallery)"
+                _savedNotice.value = "Edited image saved to Pictures/ARU (Gallery)"
             } catch (e: CancellationException) {
                 _state.value = UiState.Idle
             } catch (e: ImageEditRepository.EditException.NoApiKey) {
@@ -184,8 +184,8 @@ class ImageEditViewModel(application: Application) : AndroidViewModel(applicatio
                     isLocal = true
                 )
                 _savedNotice.value = if (isPng)
-                    "Local PNG (স্বচ্ছ ব্যাকগ্রাউন্ড) saved to Pictures/Jarvis"
-                else "Local সম্পাদনা Pictures/Jarvis-এ সেভ হয়েছে"
+                    "Local PNG (স্বচ্ছ ব্যাকগ্রাউন্ড) saved to Pictures/ARU"
+                else "Local সম্পাদনা Pictures/ARU-এ সেভ হয়েছে"
             } catch (e: CancellationException) {
                 _state.value = UiState.Idle
             } catch (e: LocalBackgroundOps.SegmentationException) {
@@ -226,7 +226,7 @@ class ImageEditViewModel(application: Application) : AndroidViewModel(applicatio
                 } else {
                     repository.saveToGallery(state.resultBytes)
                 }
-                _savedNotice.value = "Saved to Gallery (Pictures/Jarvis)"
+                _savedNotice.value = "Saved to Gallery (Pictures/ARU)"
             } catch (e: Exception) {
                 _state.value = UiState.Error(e.message ?: "Gallery-তে সেভ করা যায়নি।")
             }

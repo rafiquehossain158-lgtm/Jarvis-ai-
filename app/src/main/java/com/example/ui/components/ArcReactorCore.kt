@@ -147,7 +147,7 @@ fun ArcReactorCoreClassic(
         Box(
             modifier = Modifier
                 .size(coreSize)
-                .semantics { contentDescription = "Jarvis AI Core: $statusLabel" },
+                .semantics { contentDescription = "ARU Core: $statusLabel" },
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {

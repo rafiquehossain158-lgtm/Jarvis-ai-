@@ -101,7 +101,7 @@ fun CodingStudioScreen(
         Column(modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             JarvisScreenHeader(
                 title = if (bn) "AI Coding Studio" else "AI Coding Studio",
-                subtitle = if (bn) "কোড লিখুন, ব্যাখ্যা ও ডিবাগ করান" else "Generate, explain and debug code with Jarvis AI",
+                subtitle = if (bn) "কোড লিখুন, ব্যাখ্যা ও ডিবাগ করান" else "Generate, explain and debug code with ARU AI",
                 accent = accent,
                 icon = Icons.Filled.Code
             )
@@ -141,7 +141,7 @@ fun CodingStudioScreen(
                     modifier = Modifier.fillMaxWidth().testTag("coding_run")
                 ) {
                     if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                    Text(" " + (if (bn) "Jarvis-কে বলুন" else "Ask Jarvis"))
+                    Text(" " + (if (bn) "ARU-কে বলুন" else "Ask ARU"))
                 }
             }
 
@@ -167,7 +167,7 @@ fun CodingStudioScreen(
                             Text(" " + (if (bn) "কপি" else "Copy"))
                         }
                         Button(
-                            onClick = { onExportCode("jarvis_code_${System.currentTimeMillis()}.${extFor(codeLang)}", latestAnswer) },
+                            onClick = { onExportCode("aru_code_${System.currentTimeMillis()}.${extFor(codeLang)}", latestAnswer) },
                             modifier = Modifier.weight(1f).testTag("coding_export")
                         ) {
                             Icon(Icons.Filled.Save, contentDescription = null)
@@ -175,14 +175,14 @@ fun CodingStudioScreen(
                         }
                     }
                     Text(
-                        text = if (bn) "Save File → Download/Jarvis ফোল্ডারে আসল ফাইল তৈরি করে।" else "Save File creates a real file in Download/Jarvis.",
+                        text = if (bn) "Save File → Download/ARU ফোল্ডারে আসল ফাইল তৈরি করে।" else "Save File creates a real file in Download/ARU.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp)
                     )
                 } else {
                     Text(
-                        if (bn) "টাস্ক লিখে Ask Jarvis চাপুন — কোড উত্তরসহ এখানে আসবে।" else "Write a task and tap Ask Jarvis — code with explanation appears here.",
+                        if (bn) "টাস্ক লিখে Ask ARU চাপুন — কোড উত্তরসহ এখানে আসবে।" else "Write a task and tap Ask ARU — code with explanation appears here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

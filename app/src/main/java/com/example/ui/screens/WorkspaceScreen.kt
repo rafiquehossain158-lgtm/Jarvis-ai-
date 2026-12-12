@@ -485,7 +485,7 @@ private fun CreateAlarmDialog(
 ) {
     var hour by remember { mutableIntStateOf(7) }
     var minute by remember { mutableIntStateOf(30) }
-    var label by remember { mutableStateOf("Jarvis Morning Briefing") }
+    var label by remember { mutableStateOf("ARU Morning Briefing") }
     var syncSystemClock by remember { mutableStateOf(true) }
 
     AlertDialog(
